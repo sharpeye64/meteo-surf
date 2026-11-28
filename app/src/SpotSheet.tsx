@@ -13,6 +13,9 @@ import Arrow from './Arrow';
 import { ageTxt, Buoy, freshOf, fr, loadSheet, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat, WindCat } from './data';
 import Info from './Info';
 import { Blink } from './Live';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ABYSS_GRADIENT, Beacon, NACRE_GRADIENT, OG, SHADOW, useAmbiance } from './ocean';
+import { isDark } from './theme';
 import { Pick, resolveSel } from './selection';
 import { useData, useDataAge, useMinute } from './store';
 import { C, F, periodCell, sizeCell, themed, windCell } from './theme';
@@ -23,6 +26,8 @@ import { agoWords, dayWord } from './series';
 const J = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
 const JOUR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const COL = 46, GAP = 3, TIDE_H = 58;
+/** Orientation du vent posée sur le bandeau d'ambiance : mêmes catégories, teintes éclaircies pour le contraste. */
+const catOnBand = (c: WindCat | null) => (c === 'offshore' || c === 'side-off' ? '#8fe6d2' : c === 'de côté' ? '#d3dde2' : c === 'onshore' ? '#ffb08f' : OG.onAbyss2);
 const catCol = (c: WindCat | null) => (c === 'offshore' || c === 'side-off' ? C.off : c === 'de côté' ? C.side : c === 'onshore' ? C.on : 'transparent');
 
 export default function SpotSheet({ spot }: { spot: SpotLite }) {
@@ -48,6 +53,13 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
     const today = partsIn(minute * 6e4, tz).date, fut = out.filter(d => d.date >= today);
     return (fut.length ? fut : out).slice(0, 7);
   }, [sheet, minute]);
+  // ambiance du bandeau : lever / coucher PUBLIÉS du spot pour aujourd'hui (sinon calculés au point du spot)
+  const todaySun = useMemo(() => {
+    if (!sheet?.sun) return null;
+    const k = sheet.sun.time.indexOf(partsIn(minute * 6e4, placeTz(sheet)).date);
+    return k >= 0 ? { rise: tMs(sheet.sun.sunrise[k]), set: tMs(sheet.sun.sunset[k]) } : null;
+  }, [sheet, minute]);
+  const amb = useAmbiance(spot.lat, spot.lon, todaySun);
 
   const head = (
     <View style={st.head}>
@@ -58,18 +70,20 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
       </View>
       <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setCompare(inCmp ? cmp.filter(s => s !== spot.slug) : [...cmp, spot.slug]); }}
         style={({ pressed }) => [st.round, inCmp && st.roundOn, pressed && st.pressed]} accessibilityLabel={inCmp ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'}>
-        <Svg width={19} height={19} viewBox="0 0 24 24"><Path d="M6 20V10M12 20V4M18 20v-7" stroke={inCmp ? C.onNight : C.ink} strokeWidth={2.2} strokeLinecap="round" /></Svg>
+        {inCmp && <LinearGradient colors={NACRE_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 21 }]} />}
+        <View style={{ zIndex: 1 }}><Svg width={19} height={19} viewBox="0 0 24 24"><Path d="M6 20V10M12 20V4M18 20v-7" stroke={inCmp ? OG.abyss : OG.onAbyss} strokeWidth={2.2} strokeLinecap="round" /></Svg></View>
       </Pressable>
       <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); toggleFav(spot.slug); }}
         style={({ pressed }) => [st.round, fav && st.roundOn, pressed && st.pressed]} accessibilityLabel={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'} accessibilityState={{ selected: fav }}>
-        <Text style={[st.star, fav && { color: C.measureOnNight }]}>{fav ? '★' : '☆'}</Text>
+        {fav && <LinearGradient colors={NACRE_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 21 }]} />}
+        <Text style={[st.star, { zIndex: 1 }, fav && { color: OG.abyss }]}>{fav ? '★' : '☆'}</Text>
       </Pressable>
     </View>
   );
 
-  if (err && !sheet) return <Panel head={head}><Text style={st.msg}>Fiche indisponible pour le moment. Vérifiez la connexion.</Text></Panel>;
+  if (err && !sheet) return <Panel head={head} band={amb.band}><Text style={st.msg}>Fiche indisponible pour le moment. Vérifiez la connexion.</Text></Panel>;
   const t0 = sheet ? tMs(sheet.t0) : NaN, r = resolveSel(days, t0, pick);
-  if (!sheet || !r) return <Panel head={head}><ActivityIndicator style={{ marginTop: 40 }} color={C.ink} /></Panel>;
+  if (!sheet || !r) return <Panel head={head} band={amb.band}><ActivityIndicator style={{ marginTop: 40 }} color={C.ink} /></Panel>;
 
   const tz = placeTz(sheet), day = r.dayI, d = days[day], today = partsIn(Date.now(), tz).date;
   const word = (date: string) => dayWord(date, today);
@@ -89,31 +103,35 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
   const choose = (i: number) => { if (i === sel) return; Haptics.selectionAsync().catch(() => {}); setPick({ date: d.date, ms: t0 + i * 36e5 }); };
 
   return (
-    <Panel head={head} bottom={ins.bottom + 30}>
+    <Panel head={head} band={amb.band} bottom={ins.bottom + 30}>
+      {/* suite du bandeau d'ambiance : il se fond dans le sable sous les conditions de l'heure */}
+      <View>
+        <LinearGradient pointerEvents="none" colors={[amb.band[1], amb.band[2], st.page.backgroundColor as string]} locations={[0, 0.72, 1]} style={StyleSheet.absoluteFill} />
         <View style={st.whenRow}>
-          {isNow ? <Blink size={7} color={C.ink} /> : <View style={[st.dot, { backgroundColor: C.ink3 }]} />}
+          {isNow ? <Blink size={7} color={OG.onAbyss} /> : <View style={[st.dot, { backgroundColor: OG.onAbyss3 }]} />}
           <Text style={st.whenT}>{isNow ? 'Maintenant' : `${word(d.date) ?? JOUR[at(sel).wd]} ${at(sel).d}`} · {at(sel).h} h</Text>
         </View>
         <View style={st.hero}>
           <View style={st.heroCol}>
             <Text style={st.heroK}>Houle</Text>
             <Text style={st.heroV}>{fr(sheet.hs[sel])}<Text style={st.heroU}> m</Text></Text>
-            <View style={st.heroRow}><Text style={st.heroS}>{sheet.tp[sel] != null ? `${Math.round(sheet.tp[sel]!)} s` : '—'}</Text><Arrow dir={sheet.dir[sel]} size={11} color={C.ink2} /><Text style={st.heroS}>{sector(sheet.dir[sel])}</Text></View>
+            <View style={st.heroRow}><Text style={st.heroS}>{sheet.tp[sel] != null ? `${Math.round(sheet.tp[sel]!)} s` : '—'}</Text><Arrow dir={sheet.dir[sel]} size={11} color={OG.onAbyss2} /><Text style={st.heroS}>{sector(sheet.dir[sel])}</Text></View>
           </View>
           <View style={st.heroSep} />
           <View style={st.heroCol}>
             <Text style={st.heroK}>Vent</Text>
             <Text style={st.heroV}>{fr(sheet.wind[sel], 0)}<Text style={st.heroU}> km/h</Text></Text>
-            <View style={st.heroRow}><Arrow dir={sheet.wdir[sel]} size={11} color={C.ink2} /><Text style={[st.heroS, wc && wc !== 'lisse' && { color: catCol(wc), fontFamily: F.tX }]} numberOfLines={1}>{wc ? WIND_WORD[wc] : sector(sheet.wdir[sel])}</Text></View>
+            <View style={st.heroRow}><Arrow dir={sheet.wdir[sel]} size={11} color={OG.onAbyss2} /><Text style={[st.heroS, wc && wc !== 'lisse' && { color: catOnBand(wc), fontFamily: F.tX }]} numberOfLines={1}>{wc ? WIND_WORD[wc] : sector(sheet.wdir[sel])}</Text></View>
           </View>
           <View style={st.heroSep} />
           <View style={st.heroCol}>
             <Text style={st.heroK}>Marée</Text>
             {nextTide && partsIn(tMs(nextTide.t), tz).date !== d.date && <Text style={st.heroDay}>{word(partsIn(tMs(nextTide.t), tz).date)?.toLowerCase() ?? JOUR[partsIn(tMs(nextTide.t), tz).wd]}</Text>}
-            <Text style={st.heroV}>{nextTide ? hhIn(tMs(nextTide.t), tz) : '—'}</Text>
+            <Text style={[st.heroV, st.heroTide]} numberOfLines={1} adjustsFontSizeToFit>{nextTide ? hhIn(tMs(nextTide.t), tz) : '—'}</Text>
             <Text style={st.heroS} numberOfLines={1}>{nextTide ? `${nextTide.type === 'PM' ? 'pleine mer' : 'basse mer'}${nextTide.h != null ? ` · ${fr(nextTide.h)} m` : ''}` : 'indicative'}</Text>
           </View>
         </View>
+      </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.days}>
           {days.map((x, i) => {
@@ -122,14 +140,16 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
             return (
               <Pressable key={x.date} onPress={() => { if (on) return; Haptics.selectionAsync().catch(() => {}); setPick({ date: x.date, ms: null }); strip.current?.scrollTo({ x: 0, animated: false }); }}
                 style={[st.day, on && st.dayOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${word(x.date) ?? JOUR[dd.wd]} ${dd.d}, houle la plus haute de 6 h à 21 h : ${fr(mx)} mètre`}>
-                <Text style={[st.dayJ, on && { color: C.onNight }]}>{x.date === today ? 'AUJ.' : J[dd.wd]}</Text>
-                <Text style={[st.dayN, on && { color: C.onNight }]}>{dd.d}</Text>
-                <Text style={[st.dayH, on && { color: C.onNight }]}>{fr(mx)}</Text>
+                {on && <LinearGradient colors={ABYSS_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} />}
+                <Text style={[st.dayJ, on && { color: OG.onAbyss2 }]}>{x.date === today ? 'AUJ.' : J[dd.wd]}</Text>
+                <Text style={[st.dayN, on && { color: OG.onAbyss }]}>{dd.d}</Text>
+                <Text style={[st.dayH, on && { color: OG.onAbyss }]}>{fr(mx)}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
+        <View style={st.frise}>
         <View style={st.gridWrap}>
           <View style={st.labels}>
             <Text style={[st.lab, { height: 22 }]} />
@@ -177,6 +197,7 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
             sheet.tide ? `Marée : port de référence ${sheet.tide.label}.` : 'Marée indicative (modèle), sans port de référence.',
           ]} />
         </View>
+        </View>
 
         {ref ? <RefBuoy b={ref.b} km={ref.k} /> : (
           <View style={st.card}><Text style={st.cardK}>Bouée de référence</Text><Text style={st.cardS}>Aucune bouée n’a de mesure exploitable autour de ce spot pour le moment.</Text></View>
@@ -190,11 +211,14 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
  *  atteignable par le premier enfant à chaque niveau, sinon iOS ne relie pas le défilement au glissement du panneau), et
  *  l'en-tête est DANS la liste, collant (stickyHeaderIndices) et opaque : rien ne peut défiler par-dessus ni dessous.
  *  Aucun décalage d'écran automatique d'iOS dans un panneau (contentInsetAdjustmentBehavior="never"). */
-export function Panel({ head, bottom = 30, children }: { head: React.ReactNode; bottom?: number; children: React.ReactNode }) {
+export function Panel({ head, band, bottom = 30, children }: { head: React.ReactNode; band?: readonly [string, string, string]; bottom?: number; children: React.ReactNode }) {
   return (
     <ScrollView style={st.page} stickyHeaderIndices={[0]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
       contentContainerStyle={{ paddingBottom: bottom }} showsVerticalScrollIndicator={false} directionalLockEnabled>
-      <View style={st.sticky}>{head}</View>
+      <View style={[st.sticky, band && { backgroundColor: band[0] }]}>
+        {band && <LinearGradient pointerEvents="none" colors={[band[0], band[1]]} style={StyleSheet.absoluteFill} />}
+        {head}
+      </View>
       {children}
     </ScrollView>
   );
@@ -212,15 +236,20 @@ function RefBuoy({ b, km }: { b: Buoy; km: number }) {
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push({ pathname: '/bouee/[slug]', params: { slug: b.slug } }); }}
       style={({ pressed }) => [st.buoy, pressed && st.pressed]} accessibilityLabel={`Bouée ${b.name}, ${f === 'live' ? 'mesure en direct' : 'dernière mesure'} ${fr(b.hs)} mètre, ${ageTxt(b.time)}`}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 26, overflow: 'hidden' }]}>
+        <LinearGradient colors={ABYSS_GRADIENT} style={StyleSheet.absoluteFill} />
+        <View style={st.buoyGlow} />
+      </View>
       <View style={st.buoyTop}>
-        {f === 'live' ? <Blink size={8} color={C.liveOnBuoy} /> : <View style={[st.dot, { backgroundColor: C.onBuoy2 }]} />}
+        <View style={{ marginLeft: -16, marginVertical: -16 }}><Beacon size={9} live={f === 'live'} rings={f === 'old' || f === 'off' ? 0 : 1} dim={f === 'old' || f === 'off'} /></View>
+        {f === 'live' && <View style={[st.dot, { backgroundColor: OG.live }]} />}
         <Text style={st.buoyK} numberOfLines={1}>{f === 'live' ? 'MESURE EN DIRECT' : 'DERNIÈRE MESURE'} · {b.name.toUpperCase()} · {Math.round(km)} KM</Text>
       </View>
       <View style={st.buoyRow}>
         <Text style={st.buoyV}>{fr(b.hs)}<Text style={st.buoyU}> m</Text></Text>
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
           {!!perTxt(b) && <Text style={st.buoyS}>{perTxt(b)}</Text>}
-          {b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={b.dir} size={11} color={C.measureOnBuoy} /><Text style={st.buoyS}>{sector(b.dir)}</Text></View>}
+          {b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={b.dir} size={11} color={OG.gold} /><Text style={st.buoyS}>{sector(b.dir)}</Text></View>}
         </View>
       </View>
       <Text style={st.buoyF}>{ageTxt(b.time)}{b.sst != null ? ` · eau ${fr(b.sst, 0)} °C` : ''}  ›</Text>
@@ -259,61 +288,64 @@ function TideRow({ sheet, hrs, sel, t0, tz }: { sheet: Sheet; hrs: number[]; sel
 }
 
 const st = themed(() => StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.bg },
-  sticky: { backgroundColor: C.bg },
+  page: { flex: 1, backgroundColor: isDark() ? C.bg : OG.sand },
+  sticky: { backgroundColor: OG.abyss2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 8 },
-  name: { fontFamily: F.num, fontSize: 24, color: C.ink, letterSpacing: -0.8 },
-  region: { fontFamily: F.tB, fontSize: 12.5, color: C.ink2, marginTop: 2 },
-  warnT: { fontFamily: F.tX, fontSize: 12, color: C.warn, marginTop: 3 },
-  round: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  roundOn: { backgroundColor: C.night },
-  star: { fontSize: 19, color: C.ink, marginTop: -1 },
+  name: { fontFamily: F.num, fontSize: 24, color: OG.onAbyss, letterSpacing: -0.8 },
+  region: { fontFamily: F.tB, fontSize: 12.5, color: OG.onAbyss2, marginTop: 2 },
+  warnT: { fontFamily: F.tX, fontSize: 12, color: '#ffb38a', marginTop: 3 },
+  round: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(253,251,247,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(253,251,247,0.45)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  roundOn: { borderColor: '#ffffff' },
+  star: { fontSize: 19, color: OG.onAbyss, marginTop: -1 },
   pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
   msg: { fontFamily: F.t, fontSize: 14, color: C.ink2, textAlign: 'center', marginTop: 40, paddingHorizontal: 30 },
   whenRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 18, marginTop: 6 },
-  whenT: { fontFamily: F.tX, fontSize: 12, color: C.ink, letterSpacing: 0.3 },
+  whenT: { fontFamily: F.tX, fontSize: 12, color: OG.onAbyss, letterSpacing: 0.3 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  hero: { flexDirection: 'row', marginHorizontal: 12, marginTop: 8, paddingVertical: 14, paddingHorizontal: 6, borderRadius: 24, backgroundColor: C.card },
+  hero: { flexDirection: 'row', marginHorizontal: 12, marginTop: 6, paddingTop: 8, paddingBottom: 26, paddingHorizontal: 6 },
   heroCol: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
-  heroSep: { width: StyleSheet.hairlineWidth, backgroundColor: C.line },
-  heroK: { fontFamily: F.tX, fontSize: 10, letterSpacing: 1, color: C.ink3, textTransform: 'uppercase' },
-  heroDay: { fontFamily: F.tX, fontSize: 10.5, color: C.ink2, marginTop: 3, marginBottom: -4 },
-  heroV: { fontFamily: F.numX, fontSize: 24, color: C.ink, letterSpacing: -1, marginTop: 4 },
+  heroSep: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(253,251,247,0.28)' },
+  heroK: { fontFamily: F.tX, fontSize: 10, letterSpacing: 1, color: OG.onAbyss2, textTransform: 'uppercase' },
+  heroDay: { fontFamily: F.tX, fontSize: 10.5, color: OG.onAbyss2, marginTop: 3, marginBottom: -4 },
+  heroV: { fontFamily: F.num, fontSize: 26, color: OG.onAbyss, letterSpacing: -1, marginTop: 4 },
+  heroTide: { fontSize: 21, marginTop: 7 },
   heroU: { fontFamily: F.tB, fontSize: 11.5, letterSpacing: 0 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  heroS: { fontFamily: F.tB, fontSize: 12, color: C.ink2, flexShrink: 1 },
-  days: { paddingHorizontal: 12, paddingTop: 14, paddingBottom: 4, gap: 5 },
-  day: { width: 47, paddingVertical: 6, borderRadius: 16, alignItems: 'center', backgroundColor: C.card },
-  dayOn: { backgroundColor: C.night },
+  heroS: { fontFamily: F.tB, fontSize: 12, color: OG.onAbyss2, flexShrink: 1 },
+  days: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 4, gap: 5 },
+  day: { width: 47, paddingVertical: 6, borderRadius: 16, alignItems: 'center', backgroundColor: isDark() ? C.card : OG.nacre, borderWidth: StyleSheet.hairlineWidth, borderColor: isDark() ? C.line : '#ffffff', ...SHADOW.soft, shadowOpacity: 0.06 },
+  dayOn: { borderColor: 'rgba(243,239,230,0.3)' },
   dayJ: { fontFamily: F.tX, fontSize: 9.5, letterSpacing: 0.8, color: C.ink3 },
   dayN: { fontFamily: F.numX, fontSize: 16, color: C.ink },
   dayH: { fontFamily: F.tX, fontSize: 10.5, color: C.ink2 },
-  gridWrap: { flexDirection: 'row', marginTop: 8, paddingLeft: 10 },
+  frise: { marginHorizontal: 12, marginTop: 10, paddingTop: 10, paddingBottom: 10, borderRadius: 26, backgroundColor: isDark() ? C.card : OG.nacre, borderWidth: StyleSheet.hairlineWidth, borderColor: isDark() ? C.line : '#ffffff', overflow: 'hidden', ...SHADOW.soft },
+  gridWrap: { flexDirection: 'row', paddingLeft: 4 },
   labels: { width: 30, gap: 4 },
   lab: { fontFamily: F.tB, fontSize: 9.5, color: C.ink3, paddingTop: 2, lineHeight: 14 },
   col: { width: COL, gap: 4, borderRadius: 12 },
   nightCol: { backgroundColor: C.soft },
   hhNight: { color: C.ink3, fontFamily: F.tB },
   hh: { fontFamily: F.tX, fontSize: 11.5, color: C.ink2, textAlign: 'center', height: 22, lineHeight: 22, borderRadius: 11, overflow: 'hidden' },
-  hhOn: { backgroundColor: C.night, color: C.onNight },
+  hhOn: { backgroundColor: OG.abyss, color: OG.onAbyss },
   cell: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 1, overflow: 'hidden' },
   cellOn: { borderWidth: 2, borderColor: C.ink },
   cBig: { fontFamily: F.num, fontSize: 14.5, color: C.ink, letterSpacing: -0.7 },
   cMid: { fontFamily: F.tX, fontSize: 12.5, color: C.ink },
   gust: { fontFamily: F.tB, fontSize: 11, color: C.ink2, textAlign: 'center', height: 20, lineHeight: 20 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 18, marginTop: 8 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 14, marginTop: 8 },
   legI: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legD: { width: 14, height: 4, borderRadius: 2 },
   legT: { fontFamily: F.tB, fontSize: 11, color: C.ink3 },
   card: { marginHorizontal: 12, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.card, gap: 6 },
   cardK: { fontFamily: F.tX, fontSize: 10.5, letterSpacing: 1, color: C.ink3, textTransform: 'uppercase' },
   cardS: { fontFamily: F.t, fontSize: 13.5, color: C.ink2 },
-  buoy: { marginHorizontal: 12, marginTop: 12, padding: 16, borderRadius: 24, backgroundColor: C.buoySurface },
+  buoy: { marginHorizontal: 12, marginTop: 12, padding: 16, borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)', ...SHADOW.deep, shadowOpacity: 0.22 },
+  buoyGlow: { position: 'absolute', left: -40, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(242,198,107,0.10)' },
   buoyTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  buoyK: { flex: 1, fontFamily: F.tX, fontSize: 10.5, letterSpacing: 0.9, color: C.onBuoy },
+  buoyK: { flex: 1, fontFamily: F.tX, fontSize: 10.5, letterSpacing: 0.9, color: OG.onAbyss2 },
   buoyRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
-  buoyV: { fontFamily: F.numX, fontSize: 32, color: C.measureOnBuoy, letterSpacing: -1.2 },
+  buoyV: { fontFamily: F.num, fontSize: 32, color: OG.gold, letterSpacing: -1.2 },
   buoyU: { fontFamily: F.tB, fontSize: 14, letterSpacing: 0 },
-  buoyS: { fontFamily: F.tX, fontSize: 13, color: C.measureOnBuoy },
-  buoyF: { fontFamily: F.t, fontSize: 12, color: C.onBuoy, marginTop: 8 },
+  buoyS: { fontFamily: F.tX, fontSize: 13, color: OG.gold },
+  buoyF: { fontFamily: F.t, fontSize: 12, color: OG.onAbyss2, marginTop: 8 },
 }));
