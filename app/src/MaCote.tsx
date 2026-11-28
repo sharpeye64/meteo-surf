@@ -13,12 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import Arrow from './Arrow';
 import { ageTxt, freshOf, fr, loadSheetShared, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat } from './data';
-import { Blink } from './Live';
+import { Band, Beacon, Glass, OG, useAmbiance } from './ocean';
 import { valueAt } from './series';
 import Stamp from './Stamp';
 import { useData, useMinute } from './store';
 import { useBarSpace } from './TabBar';
-import { C, F, sizeCell, themed } from './theme';
+import { C, F, isDark, sizeCell, themed } from './theme';
 import { partsIn, placeTz, tMs } from './time';
 
 const J = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
@@ -31,19 +31,25 @@ export default function MaCote() {
   const spots = favs.map(f => index!.spots.find(s => s.slug === f)).filter((s): s is SpotLite => !!s);
   const t = spots[0]?.now.t ?? index!.spots[0]?.now.t;
   const compare = () => { Haptics.selectionAsync().catch(() => {}); setCompare(spots.slice(0, 4).map(s => s.slug)); router.push('/comparer'); };
+  // ambiance du bandeau : soleil au premier favori (sinon au centre de la côte)
+  const home = spots[0] ?? index!.spots[0];
+  const amb = useAmbiance(home?.lat ?? 44.5, home?.lon ?? -1.3);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingBottom: pad }}>
+    <ScrollView style={{ flex: 1, backgroundColor: st.page.backgroundColor }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingBottom: pad }}>
+      <Band colors={amb.band} height={ins.top + 250} phase={amb.phase} />
       <View style={st.top}>
         <Text style={st.h1}>Ma côte</Text>
         {spots.length >= 2 && (
-          <Pressable onPress={compare} style={({ pressed }) => [st.cmp, pressed && st.pressed]} accessibilityLabel="Comparer mes spots">
-            <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M6 20V10M12 20V4M18 20v-7" stroke={C.onNight} strokeWidth={2.4} strokeLinecap="round" /></Svg>
-            <Text style={st.cmpT}>Comparer</Text>
+          <Pressable onPress={compare} style={({ pressed }) => pressed && st.pressed} accessibilityLabel="Comparer mes spots">
+            <View style={st.cmp}>
+              <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M6 20V10M12 20V4M18 20v-7" stroke={OG.onAbyss} strokeWidth={2.4} strokeLinecap="round" /></Svg>
+              <Text style={st.cmpT}>Comparer</Text>
+            </View>
           </Pressable>
         )}
       </View>
-      <View style={{ paddingHorizontal: 20, marginBottom: 4 }}><Stamp t={t} /></View>
+      <View style={{ paddingHorizontal: 20, marginBottom: 6 }}><Stamp t={t} phase={amb.phase} /></View>
 
       {spots.length ? spots.map(s => <FavCard key={s.slug} s={s} />) : (
         <View style={st.empty}>
@@ -65,7 +71,8 @@ function FavCard({ s }: { s: SpotLite }) {
   const col = wc === 'offshore' || wc === 'side-off' ? C.off : wc === 'de côté' ? C.side : wc === 'onshore' ? C.on : C.ink2;
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push({ pathname: '/spot/[slug]', params: { slug: s.slug } }); }}
-      style={({ pressed }) => [st.card, pressed && st.pressed]} accessibilityLabel={`${s.name}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, vent ${n.wind ?? '—'} kilomètres heure${wc ? ', ' + WIND_WORD[wc] : ''}`}>
+      style={({ pressed }) => [st.cardWrap, pressed && st.pressed]} accessibilityLabel={`${s.name}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, vent ${n.wind ?? '—'} kilomètres heure${wc ? ', ' + WIND_WORD[wc] : ''}`}>
+      <Glass kind="card" radius={28} style={st.card}>
       <View style={st.cardHd}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.name} numberOfLines={1}>{s.name}</Text>
@@ -83,12 +90,13 @@ function FavCard({ s }: { s: SpotLite }) {
       <Strip s={s} />
       {ref && (
         <View style={st.buoy}>
-          {freshOf(ref.b) === 'live' ? <Blink size={6} color={C.liveOnBuoy} /> : <View style={st.bdot} />}
+          <Beacon size={6} live={freshOf(ref.b) === 'live'} rings={0} dim={['old', 'off'].includes(freshOf(ref.b))} />
           <Text style={st.bk} numberOfLines={1}>{ref.b.name}</Text>
           <Text style={st.bv}>{fr(ref.b.hs)} m{perTxt(ref.b) ? ` · ${perTxt(ref.b)}` : ''}</Text>
           <Text style={st.ba} numberOfLines={1}>{ageTxt(ref.b.time)}</Text>
         </View>
       )}
+      </Glass>
     </Pressable>
   );
 }
@@ -129,7 +137,7 @@ function Strip({ s }: { s: SpotLite }) {
               {c.hs != null && <View style={[st.bar, { height: `${Math.max(4, (c.hs / top) * 100)}%`, backgroundColor: sizeCell(c.hs) }]} />}
             </View>
             <View style={[st.wind, { backgroundColor: cc(c.c) }]} />
-            <Text style={[st.hh, c.p.h < 3 && st.hhDay]} numberOfLines={1}>{c.p.h < 3 ? J[c.p.wd] : c.p.h % 6 === 0 ? `${c.p.h}h` : ''}</Text>
+            <Text style={[st.hh, c.p.h < 3 && st.hhDay]}>{c.p.h < 3 ? J[c.p.wd] : c.p.h % 6 === 0 ? `${c.p.h}h` : ''}</Text>
           </View>
         ))}
       </View>
@@ -139,10 +147,12 @@ function Strip({ s }: { s: SpotLite }) {
 
 const st = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
-  h1: { fontFamily: F.num, fontSize: 28, color: C.ink, letterSpacing: -1 },
-  cmp: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: C.night },
-  cmpT: { fontFamily: F.tX, fontSize: 13, color: C.onNight },
-  card: { marginHorizontal: 12, marginTop: 10, padding: 14, borderRadius: 26, backgroundColor: C.card, gap: 10 },
+  page: { backgroundColor: isDark() ? C.bg : OG.sand },
+  h1: { fontFamily: F.num, fontSize: 30, color: OG.onAbyss, letterSpacing: -1.2 },
+  cmp: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(253,251,247,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(253,251,247,0.45)' },
+  cmpT: { fontFamily: F.tX, fontSize: 13, color: OG.onAbyss },
+  cardWrap: { marginHorizontal: 12, marginTop: 12 },
+  card: { padding: 16, gap: 10 },
   pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] },
   cardHd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { fontFamily: F.num, fontSize: 17, color: C.ink, letterSpacing: -0.5 },
@@ -161,10 +171,10 @@ const st = themed(() => StyleSheet.create({
   scaleT: { fontFamily: F.tB, fontSize: 8.5, lineHeight: 10, color: C.ink3 },
   bar: { borderRadius: 4 },
   wind: { height: 3, borderRadius: 2 },
-  hh: { fontFamily: F.tB, fontSize: 9, color: C.ink3, textAlign: 'center', height: 13 },
+  hh: { fontFamily: F.tB, fontSize: 9, color: C.ink3, textAlign: 'center', height: 13, width: 40, alignSelf: 'center' },   // déborde de sa colonne étroite : « dim. » entier
   hhDay: { fontFamily: F.tX, color: C.ink },
   stripCap: { fontFamily: F.tB, fontSize: 11.5, color: C.ink2, marginTop: 4 },
-  buoy: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: C.buoySurface },
+  buoy: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingLeft: 2, paddingRight: 12, borderRadius: 17, backgroundColor: OG.abyss, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.35)' },
   bdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.onBuoy2 },
   bk: { flexShrink: 1, fontFamily: F.tX, fontSize: 11.5, color: C.onBuoy },
   bv: { fontFamily: F.num, fontSize: 12, color: C.measureOnBuoy },
