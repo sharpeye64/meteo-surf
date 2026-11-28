@@ -5,7 +5,7 @@
  *  - Hors connexion : les fiches des favoris sont préchargées pour être lisibles sans réseau (copie protégée, src/cache.ts). */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState } from 'react-native';
+import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { Index, loadFavs, loadIndex, loadSheetShared, saveFavs } from './data';
 import { createReloader } from './reload';
 import { dataAge, DataAge } from './series';
@@ -50,8 +50,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(COMPARE_KEY).then(v => { try { const a = v == null ? null : JSON.parse(v); if (Array.isArray(a)) setCmp(a.slice(0, 4)); } catch {} }).catch(() => {});
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
     const a11y = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceT).catch(() => {});
-    const a11yT = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceT);
+    // « Réduire la transparence » : iOS seulement (absent sur Android et dans l'aperçu web)
+    let a11yT: { remove: () => void } = { remove: () => {} };
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceT).catch(() => {});
+      a11yT = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceT);
+    }
     const t = setInterval(() => setMinute(Math.floor(Date.now() / 6e4)), 15e3);
     const app = AppState.addEventListener('change', st => { if (st === 'active') { setMinute(Math.floor(Date.now() / 6e4)); reload(); } });
     return () => { a11y.remove(); a11yT.remove(); clearInterval(t); app.remove(); };

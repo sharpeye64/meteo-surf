@@ -1,6 +1,6 @@
-/** Barre d'onglets en PILULE flottante (demande du porteur, chantier #8) : verre crème posé sur le contenu, bulle bleu nuit
- *  qui glisse sous l'onglet actif (l'or reste réservé aux mesures), petit retour haptique. Sans animation si l'iPhone demande
- *  de réduire les animations. */
+/** Barre d'onglets en PILULE flottante (demande du porteur, chantier #8), habillée Ocean Glass : verre ABYSSAL posé sur
+ *  le contenu, bulle NACRÉE qui glisse sous l'onglet actif (l'or reste réservé aux mesures), petit retour haptique. Sans
+ *  glissement si l'iPhone demande de réduire les animations ; verre opaque s'il demande de réduire la transparence. */
 import * as Haptics from 'expo-haptics';
 import { usePathname } from 'expo-router';
 import { TabTriggerSlotProps } from 'expo-router/ui';
@@ -8,8 +8,10 @@ import { ReactNode, Ref, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Glass, MOTION, NACRE_GRADIENT, OG } from './ocean';
 import { useData } from './store';
-import { C, F, themed } from './theme';
+import { F } from './theme';
 
 export type Tab = 'carte' | 'macote' | 'bouees';
 export const TABS: { k: Tab; label: string; href: '/' | '/macote' | '/bouees' }[] = [
@@ -17,7 +19,7 @@ export const TABS: { k: Tab; label: string; href: '/' | '/macote' | '/bouees' }[
 ];
 
 /** Hauteur de la pilule ; les écrans placent leurs commandes au-dessus. */
-export const FLOAT_BAR_H = 60;
+export const FLOAT_BAR_H = 62;
 export const barBottom = (insetBottom: number) => Math.max(insetBottom - 8, 14);
 
 /** Place à laisser en bas des écrans qui défilent, pour que la fin du contenu ne reste pas cachée sous la pilule. */
@@ -39,7 +41,7 @@ export function TabIcon({ k, color }: { k: Tab; color: string }) {
 
 /** Bouton d'onglet (enfant d'un TabTrigger « asChild »). */
 export function TabButton({ k, label, isFocused, onPress, ref, ...rest }: TabTriggerSlotProps & { k: Tab; label: string; ref?: Ref<unknown> }) {
-  const col = isFocused ? C.onNight : C.ink2;
+  const col = isFocused ? OG.abyss : OG.onAbyss2;
   return (
     <Pressable {...rest} ref={ref as never} accessibilityRole="tab" accessibilityState={{ selected: !!isFocused }} accessibilityLabel={label}
       onPress={e => { if (!isFocused) Haptics.selectionAsync().catch(() => {}); onPress?.(e); }} style={st.item}>
@@ -63,26 +65,32 @@ export function PillBar({ children }: { children: ReactNode }) {
     if (!item) return;
     // premier affichage (ou lien direct vers un onglet) : bulle posée sans glisser ; ensuite, ressort
     if (reduceMotion || !placed.current) { placed.current = true; x.setValue(i * item); return; }
-    Animated.spring(x, { toValue: i * item, useNativeDriver: true, speed: 18, bounciness: 6 }).start();
+    Animated.spring(x, { toValue: i * item, useNativeDriver: true, ...MOTION.spring }).start();
   }, [i, item, reduceMotion, x]);
   return (
-    <View style={[st.pill, { bottom: barBottom(ins.bottom) }]} onLayout={e => setW(e.nativeEvent.layout.width)}>
-      {!!item && <Animated.View pointerEvents="none" style={[st.bubble, { width: item, transform: [{ translateX: x }] }]} />}
-      {children}
-    </View>
+    <Glass kind="abyss" radius={FLOAT_BAR_H / 2} style={[st.pill, { bottom: barBottom(ins.bottom) }]}>
+      <View style={st.inner} onLayout={e => setW(e.nativeEvent.layout.width + 12)}>
+        {!!item && (
+          <Animated.View pointerEvents="none" style={[st.bubble, { width: item, transform: [{ translateX: x }] }]}>
+            <LinearGradient colors={NACRE_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: (FLOAT_BAR_H - 12) / 2 }]} />
+            <View style={st.bubbleHi} />
+          </Animated.View>
+        )}
+        {children}
+      </View>
+    </Glass>
   );
 }
 
-const st = themed(() => StyleSheet.create({
-  pill: {
-    position: 'absolute', left: 22, right: 22, height: FLOAT_BAR_H, borderRadius: FLOAT_BAR_H / 2, padding: 6, flexDirection: 'row',
-    backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line,
-    shadowColor: '#0b1b26', shadowOpacity: 0.24, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 10,
-  },
-  bubble: { position: 'absolute', left: 6, top: 6, bottom: 6, borderRadius: (FLOAT_BAR_H - 12) / 2, backgroundColor: C.night },
+const st = StyleSheet.create({
+  pill: { position: 'absolute', left: 22, right: 22, height: FLOAT_BAR_H, padding: 6 },
+  inner: { flex: 1, flexDirection: 'row' },
+  bubble: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: (FLOAT_BAR_H - 12) / 2,
+    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  bubbleHi: { position: 'absolute', top: 0, left: 14, right: 14, height: 1, backgroundColor: '#ffffff' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: (FLOAT_BAR_H - 12) / 2 },
   t: { fontFamily: F.tB, fontSize: 11 },
-}));
+});
 
 // Easing réservé aux transitions qui ne passent pas par un ressort (cohérence des durées, 0,2 à 0,4 s : DESIGN_SYSTEM).
 export const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
