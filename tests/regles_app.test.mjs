@@ -7,6 +7,7 @@ import { createReloader } from '../app/src/reload.ts';
 import { createCachedLoader } from '../app/src/cache.ts';
 import { resolveSel } from '../app/src/selection.ts';
 import { bucketOf, clusters, levelOf, place, screenRect, underControls } from '../app/src/density.ts';
+import { ambianceAt, darkMapAt, sunTimes } from '../app/src/ambiance.ts';
 
 const C = JSON.parse(readFileSync(new URL('./regles_communes.json', import.meta.url), 'utf8'));
 let fails = 0;
@@ -53,6 +54,17 @@ eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucket
   // regroupements et bouées ensemble : une bouée posée sur une région n'est pas dessinée à cette échelle
   const far = place([{ id: 'Landes', lat: 43.9, lon: -1.4, prio: 25, sizes: [{ w: 132, h: 46 }] }, { id: 'b:anglet', lat: 43.53, lon: -1.61, prio: -1, sizes: [{ w: 18, h: 18 }] }, { id: 'b:large', lat: 45, lon: -5, prio: -1, sizes: [{ w: 18, h: 18 }] }], 393 / 9.5, 4);
   eq('carte (loin) : bouée sous un regroupement masquée, bouée au large gardée', [far['Landes'], far['b:anglet'], far['b:large']], [0, -1, 0]);
+}
+
+// ---------- ambiances Ocean Glass (src/ambiance.ts) : soleil calculé, phases, transitions continues ----------
+{
+  const s = sunTimes(Date.UTC(2026, 10, 28, 12), 43.665, -1.444);   // Hossegor, publié par la fiche : 8 h 15 / 17 h 31
+  const near = (ms, h, m) => Math.abs(ms - Date.UTC(2026, 10, 28, h - 1, m)) <= 3 * 6e4;
+  eq('soleil calculé à ±3 min des heures publiées (Hossegor 28/11)', [near(s.rise, 8, 15), near(s.set, 17, 31)], [true, true]);
+  const at = (h, m = 0) => ambianceAt(Date.UTC(2026, 10, 28, h - 1, m), s.rise, s.set);
+  eq('ambiances : nuit 6 h, aube 8 h 15, jour 12 h, crépuscule 17 h 30, nuit 19 h', [at(6).phase, at(8, 15).phase, at(12).phase, at(17, 30).phase, at(19).phase], ['nuit', 'aube', 'jour', 'crepuscule', 'nuit']);
+  eq('transition continue : à mi-chemin entre lever et lever + 1 h, mélange aube → jour à 50 %', [at(8, 45).a, at(8, 45).b, Math.round(at(8, 45).t * 10) / 10], ['aube', 'jour', 0.5]);
+  eq('carte sombre : nuit, et crépuscule après le coucher seulement', [darkMapAt(Date.UTC(2026, 10, 28, 16, 0), s.set, 'crepuscule'), darkMapAt(Date.UTC(2026, 10, 28, 16, 50), s.set, 'crepuscule'), darkMapAt(0, s.set, 'nuit')], [false, true, true]);
 }
 // ---------- reprise réseau d'une fiche (src/reload.ts) : mêmes demandes, réponses dans le désordre, panne partielle ----------
 const deferred = () => { let ok, ko; const p = new Promise((a, b) => { ok = a; ko = b; }); return { p, ok, ko }; };

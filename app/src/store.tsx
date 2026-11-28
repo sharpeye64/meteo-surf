@@ -18,6 +18,8 @@ type Data = {
   /** null : comparaison jamais réglée (le comparateur propose alors les favoris) ; [] : l'utilisateur a tout retiré. */
   compare: string[] | null; setCompare: (s: string[]) => void;
   reduceMotion: boolean;
+  /** Réglage iOS « Réduire la transparence » : le verre devient opaque (src/ocean.tsx). */
+  reduceTransparency: boolean;
 };
 const DataCtx = createContext<Data | null>(null);
 const ClockCtx = createContext<number>(0);
@@ -31,6 +33,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [favs, setFavs] = useState<string[]>([]);
   const [compare, setCmp] = useState<string[] | null>(null);
   const [reduceMotion, setReduce] = useState(false);
+  const [reduceTransparency, setReduceT] = useState(false);
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 6e4));
 
   const rl = useRef<ReturnType<typeof createReloader<Index>> | null>(null);
@@ -47,9 +50,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(COMPARE_KEY).then(v => { try { const a = v == null ? null : JSON.parse(v); if (Array.isArray(a)) setCmp(a.slice(0, 4)); } catch {} }).catch(() => {});
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
     const a11y = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceT).catch(() => {});
+    const a11yT = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceT);
     const t = setInterval(() => setMinute(Math.floor(Date.now() / 6e4)), 15e3);
     const app = AppState.addEventListener('change', st => { if (st === 'active') { setMinute(Math.floor(Date.now() / 6e4)); reload(); } });
-    return () => { a11y.remove(); clearInterval(t); app.remove(); };
+    return () => { a11y.remove(); a11yT.remove(); clearInterval(t); app.remove(); };
   }, [reload]);
 
   // Préchargement des fiches des favoris (réseau faible sur la côte) : à chaque nouvel index, une fois par favori.
@@ -68,8 +73,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Data>(() => ({
-    index, offline, err, receivedAt, reload, favs, toggleFav, isFav: s => favs.includes(s), compare, setCompare, reduceMotion,
-  }), [index, offline, err, receivedAt, reload, favs, toggleFav, compare, setCompare, reduceMotion]);
+    index, offline, err, receivedAt, reload, favs, toggleFav, isFav: s => favs.includes(s), compare, setCompare, reduceMotion, reduceTransparency,
+  }), [index, offline, err, receivedAt, reload, favs, toggleFav, compare, setCompare, reduceMotion, reduceTransparency]);
   return <DataCtx.Provider value={value}><ClockCtx.Provider value={minute}>{children}</ClockCtx.Provider></DataCtx.Provider>;
 }
 
