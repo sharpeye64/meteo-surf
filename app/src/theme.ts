@@ -2,14 +2,14 @@
 // polices Unbounded (chiffres, titres) et Manrope (texte), cases colorées de la frise horaire.
 // Deux palettes de mêmes clés : claire, et sombre (fond nuit de l'icône et du site). L'appli suit le réglage du téléphone.
 const LIGHT = {
-  ink: '#0b1b26',            // bleu nuit Premium Ocean (prévisions, textes)
+  ink: '#0a2233',            // bleu abyssal Ocean Glass (prévisions, textes) — src/ocean.tsx
   ink2: '#5d6a70',
   ink3: '#7d8a90',
-  bg: '#f3efe6',             // sable (fond)
-  card: '#fffdf8',           // crème (cartes)
+  bg: '#f3ece0',             // sable Ocean Glass (fond)
+  card: '#fdfbf7',           // nacre Ocean Glass (cartes)
   soft: '#efe9dc',
   line: 'rgba(11,27,38,0.10)',
-  night: '#0b1b26',          // surfaces nuit (bouées, bulle d'onglet active)
+  night: '#0a2233',          // abysses (bouées, éléments forts)
   onNight: '#f3efe6',
   measure: '#8a6418',        // or des MESURES réelles, sur clair (rien d'autre n'est doré)
   measureOnNight: '#f2c66b',

@@ -6,6 +6,8 @@ import { ageTxt, Buoy, buoyFits, dayTxt, BuoySheet, fr, freshOf, hav, Index, isL
 import { useReloaded } from './useReloaded';
 import { tMs } from './time';
 import Info from './Info';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ABYSS_GRADIENT, OG, SHADOW } from './ocean';
 import { Blink } from './Live';
 import { useMinute } from './store';
 import { useBarSpace } from './TabBar';
@@ -91,10 +93,10 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
               <Text style={st.heroH}>{fr(M.b.hs)}<Text style={st.heroU}> m</Text></Text>
               <View style={{ gap: 4 }}>
                 {perTxt(M.b) ? <Text style={st.heroP}>{perTxt(M.b)}</Text> : null}
-                {M.b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={M.b.dir} size={13} color={C.sandText} /><Text style={st.heroS}>{sector(M.b.dir)}</Text></View>}
+                {M.b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={M.b.dir} size={13} color={OG.gold} /><Text style={st.heroS}>{sector(M.b.dir)}</Text></View>}
               </View>
             </View>
-            <Text style={[st.heroFoot, ['old', 'off'].includes(freshOf(M.b)) && { color: C.warn }]}>{ageTxt(M.b.time)}{M.b.sst != null ? ` · eau ${fr(M.b.sst, 0)} °C` : ''}  ›</Text>
+            <Text style={[st.heroFoot, ['old', 'off'].includes(freshOf(M.b)) && { color: '#ffb38a' }]}>{ageTxt(M.b.time)}{M.b.sst != null ? ` · eau ${fr(M.b.sst, 0)} °C` : ''}  ›</Text>
           </Pressable>
           {!!mine!.others.length && (
             <View style={st.group}>
@@ -155,10 +157,11 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
       ) : (
         <>
           {offline && <Text style={st.off}>hors connexion · dernière version reçue</Text>}
-          <View style={[st.card, { backgroundColor: C.sandCard }]}>
+          <View style={[st.card, st.measure]}>
+            <LinearGradient pointerEvents="none" colors={ABYSS_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
             <View style={st.nowRow}>
-              <View style={[st.lamp, !live && { backgroundColor: C.sandMuted }]} />
-              <Text style={[st.nowT, !live && ['old', 'off'].includes(freshOf({ id: d.id, lim: d.lim, time: L!.time, silent: d.silent })) && { color: C.warn }]}>{live ? 'EN DIRECT' : 'DERNIÈRE MESURE'} · {ageTxt(L!.time).toUpperCase()}</Text>
+              <View style={[st.lamp, !live && { backgroundColor: OG.onAbyss3 }]} />
+              <Text style={[st.nowT, !live && ['old', 'off'].includes(freshOf({ id: d.id, lim: d.lim, time: L!.time, silent: d.silent })) && { color: '#ffb38a' }]}>{live ? 'EN DIRECT' : 'DERNIÈRE MESURE'} · {ageTxt(L!.time).toUpperCase()}</Text>
               <View style={{ flex: 1 }} />
               <Info lines={[`${d.sub}.`, 'Hauteur significative mesurée en mer par la bouée : ce n’est pas la taille des vagues au bord.']} />
             </View>
@@ -260,16 +263,17 @@ function Chart({ d }: { d: BuoySheet }) {
 const st = themed(() => StyleSheet.create({
   off: { fontFamily: F.tB, fontSize: 12, color: C.coral, marginHorizontal: 20, marginTop: 8 },   // même style que « hors connexion » de l'accueil
   lbl: { fontFamily: F.tX, fontSize: 11.5, letterSpacing: 1.3, textTransform: 'uppercase', color: C.gold, marginHorizontal: 20, marginTop: 14, marginBottom: 10 },
-  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, backgroundColor: C.sandCard },
+  hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, backgroundColor: OG.abyss, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)', ...SHADOW.deep, shadowOpacity: 0.2 },
+  measure: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)', ...SHADOW.deep, shadowOpacity: 0.2 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroK: { flex: 1, fontFamily: F.tX, fontSize: 10.5, letterSpacing: 1.2, color: C.sandMuted },
-  heroEmpty: { fontFamily: F.t, fontSize: 14.5, lineHeight: 20, color: C.sandText },
+  heroK: { flex: 1, fontFamily: F.tX, fontSize: 10.5, letterSpacing: 1.2, color: OG.onAbyss2 },
+  heroEmpty: { fontFamily: F.t, fontSize: 14.5, lineHeight: 20, color: OG.onAbyss },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 },
-  heroH: { fontFamily: F.numX, fontSize: 52, color: C.sandText, letterSpacing: -2.5 },
+  heroH: { fontFamily: F.num, fontSize: 52, color: OG.gold, letterSpacing: -2.5 },
   heroU: { fontFamily: F.num, fontSize: 20, letterSpacing: 0 },
-  heroP: { fontFamily: F.num, fontSize: 17, color: C.sandText },
-  heroS: { fontFamily: F.tX, fontSize: 13, color: C.sandText },
-  heroFoot: { fontFamily: F.tB, fontSize: 12, color: C.sandMuted2, marginTop: 8 },
+  heroP: { fontFamily: F.num, fontSize: 17, color: OG.gold },
+  heroS: { fontFamily: F.tX, fontSize: 13, color: OG.gold },
+  heroFoot: { fontFamily: F.tB, fontSize: 12, color: OG.onAbyss2, marginTop: 8 },
   group: { marginHorizontal: 16, marginTop: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.card },
   zone: { fontFamily: F.num, fontSize: 14, color: C.ink, paddingTop: 14, paddingBottom: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
@@ -295,10 +299,10 @@ const st = themed(() => StyleSheet.create({
   pillT: { fontFamily: F.num, fontSize: 15, color: C.ink, letterSpacing: -0.4 },
   card: { marginHorizontal: 12, marginTop: 10, padding: 16, borderRadius: 24, backgroundColor: C.card },
   nowRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
-  nowT: { fontFamily: F.tX, fontSize: 11.5, letterSpacing: 1, color: C.sandText },
-  big: { fontFamily: F.numX, fontSize: 56, color: C.sandText, letterSpacing: -2, marginTop: 6 },
+  nowT: { fontFamily: F.tX, fontSize: 11.5, letterSpacing: 1, color: OG.onAbyss2 },
+  big: { fontFamily: F.num, fontSize: 56, color: OG.gold, letterSpacing: -2, marginTop: 6 },
   bigU: { fontFamily: F.tB, fontSize: 18, letterSpacing: 0 },
-  bigS: { fontFamily: F.tB, fontSize: 12.5, color: C.sandMuted2 },
+  bigS: { fontFamily: F.tB, fontSize: 12.5, color: OG.onAbyss2 },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 12 },
   tile: { flex: 1, backgroundColor: C.glass, borderRadius: 16, padding: 10 },
   tileK: { fontFamily: F.tX, fontSize: 9.5, letterSpacing: 0.9, color: C.ink2 },
