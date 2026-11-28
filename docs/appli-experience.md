@@ -354,3 +354,55 @@ Commits `b294478` à `be01e22`. Aucune nouvelle fonctionnalité, aucune refonte 
   - « Données anciennes » quand c'est le cas ;
   - les unités ;
   - la légende des couleurs du vent (trois puces).
+
+## 14. Ocean Glass, implémentation (28/11/2026)
+
+La direction D est validée par le porteur. Elle est développée en cinq étapes, une par commit (`59a1f63` à `c4cda2a`), sur la PR #23. Rien n'est fusionné.
+
+### Design system (`src/ocean.tsx`, `src/ambiance.ts`)
+- **Couleurs** (`OG`) :
+  - nacre et sable pour ce qui se lit ;
+  - bleu océan et bleu abyssal pour la profondeur et les éléments forts ;
+  - or **réservé aux mesures réelles**.
+  - Les jetons de base de `theme.ts` sont alignés : fond sable, cartes nacre, encre abyssale.
+- **Verre** (`Glass`) : flou natif (`expo-blur`), voile teinté, bord fin, reflet d'un pixel, ombre diffuse. Il se décline en trois matières : `float` (contrôles sur la carte), `abyss` (barre d'onglets, cartouche) et `card` (cartes, sans flou).
+- **Ombres** (`SHADOW`) et **durées** (`MOTION`) communes.
+- **Ambiances** : aube, jour, crépuscule et nuit.
+  - Les heures de lever et de coucher sont calculées (formule de la NOAA, à ±3 min des heures publiées, testé). Les fiches utilisent les heures publiées du spot.
+  - Les couleurs sont **interpolées dans le temps** entre des points clés : aucun saut d'une ambiance à l'autre.
+  - Seuls le voile de la carte et les bandeaux changent. Le contenu reste nacré.
+- **Accessibilité** :
+  - « Réduire la transparence » : le verre devient opaque (iOS seulement ; le réglage est ignoré sur Android et dans l'aperçu web) ;
+  - « Réduire les animations » : aucune pulsation et aucun glissement.
+
+### Écrans
+- **Carte** :
+  - fond Apple Plans `mutedStandard`, qui passe en sombre la nuit et après le coucher du soleil ;
+  - voile d'ambiance en haut ;
+  - contrôles en verre nacré, cartouche abyssal avec le symbole de l'ambiance (jamais doré), barre d'onglets abyssale avec une bulle nacrée.
+  - **La densité, les masques, les clés stables et le toucher ne changent pas.**
+- **Ma côte** : bandeau d'ambiance et cartes nacrées. La mini-frise garde son code couleur et son échelle.
+- **Fiche spot** :
+  - bandeau d'ambiance sous l'en-tête collant, avec la structure `Panel` corrigée à l'itération 5 ;
+  - conditions de l'heure en nacre ;
+  - **frise inchangée dans ses couleurs** ;
+  - carte de la bouée en abysses et or.
+- **Bouées, recherche et comparateur** : sable et nacre, cartes de mesure en abysses et or, données inchangées.
+
+### Positions défendues
+- **Repères de la carte sans flou** : un repère de carte est une image, le flou n'y est pas possible. Ils sont en nacre presque opaque.
+- **Pulsation des bouées** : un repère animé doit se redessiner sans arrêt. Seules les balises des bouées **en direct** le font, et jamais si iOS demande de réduire les animations.
+- **Couleurs de la carte** : la mer et la terre ne sont pas modifiables dans Expo Go. L'ambiance passe par le voile et par le mode sombre. Une carte aux couleurs Houlalah demanderait MapLibre ou Google, donc une version compilée.
+- **Pas encore utilisés** :
+  - la lueur floue des courbes (Skia) : coût à mesurer, et la frise reste en cellules à la demande du porteur ;
+  - le Liquid Glass natif d'iOS 26 (`expo-glass-effect`) : à évaluer sur une vraie version.
+- **Transitions d'ambiance** : entre la nuit et l'aube (ou entre le crépuscule et la nuit), le mélange passe par des tons sombres et chauds. C'est voulu, cela ressemble à la lumière réelle.
+
+### Tests et limites
+- Tests ajoutés dans `tests/regles_app.test.mjs` : soleil, phases, transitions, carte sombre. Également vérifiés : `tsc`, `expo-doctor` (20/20), les règles communes et les heures.
+- Aperçu web au format iPhone : Ma côte, fiche spot (avec défilement de l'en-tête collant), bouées, page bouée, comparateur.
+- **À confirmer sur iPhone** :
+  - la carte : voile, mode sombre du soir, balises, fluidité ;
+  - le flou réel du verre ;
+  - les réglages « Réduire la transparence » et « Réduire les animations » ;
+  - les panneaux et le défilement (correction de l'itération 5, pas encore validée sur l'appareil).

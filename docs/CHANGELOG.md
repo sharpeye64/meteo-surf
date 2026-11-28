@@ -4,6 +4,7 @@
 
 ## 28/11/2026
 
+- **Appli iOS, direction Ocean Glass** (PR #23, non fusionnée) : design system partagé (`src/ocean.tsx`), ambiances aube, jour, crépuscule et nuit selon le soleil local, carte et contrôles en verre, Ma côte, fiche spot, bouées, recherche et comparateur harmonisés. Les codes couleur de la frise et l'anticollision sont inchangés. Voir [appli-experience.md](appli-experience.md), section 14.
 - **Appli iOS, itération 5** (PR #23, non fusionnée) : chevauchements au défilement dans les panneaux corrigés à la racine (liste en premier enfant, en-tête collant) ; anticollision de la carte étendue aux bouées et aux commandes flottantes ; échelle de la mini-frise de Ma côte. Voir [appli-experience.md](appli-experience.md), section 13.
 - **Appli iOS, itération 4** (branche `appli-experience`, PR #23, non fusionnée), après le test sur iPhone et la revue de René :
   - données anciennes expliquées : le script de test servait les fichiers du PC ; il lit maintenant la production ;

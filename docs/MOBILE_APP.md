@@ -32,6 +32,8 @@
 | `src/Search.tsx` | Recherche (spots, bouées, communes, régions ; parcours par pays et région). `?pick=1` : ajoute au comparateur |
 | `src/Comparer.tsx` | Comparateur, indépendant de la PR #21 : jour et heure libres (instant absolu, heure locale de chaque spot), Houle / Période / Vent et marée, sans classement |
 | `src/BuoyScreens.tsx` | Onglet « Bouées » et page d'une bouée |
+| `src/ocean.tsx` | **Design system Ocean Glass** : couleurs `OG`, verre `Glass` (flou, repli opaque), `SHADOW`, `MOTION`, balise dorée `Beacon`, voile `SkyVeil`, bandeau `Band`, `useAmbiance` |
+| `src/ambiance.ts` | Soleil (lever / coucher calculés), quatre ambiances interpolées dans le temps, carte sombre (testé) |
 | `src/density.ts` | Densité de la carte : trois niveaux de lecture, collisions, regroupements par région (testé) |
 | `src/series.ts` | Lecture exacte des séries, jours civils, « Aujourd'hui / Demain », âge des données (testé) |
 | `src/Stamp.tsx` | Cartouche « Prévision … · calculée il y a … », avertissement si en retard ou ancienne |
