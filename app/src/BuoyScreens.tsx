@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import Arrow from './Arrow';
 import { ageTxt, Buoy, buoyFits, dayTxt, BuoySheet, fr, freshOf, hav, Index, isLive, loadBuoy, perTxt, refBuoy, sector, spotPoint } from './data';
 import { useReloaded } from './useReloaded';
-import { tMs } from './time';
+import { hhIn, tMs } from './time';
 import Info from './Info';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ABYSS_GRADIENT, BuoyBadge, OG, SHADOW } from './ocean';
@@ -26,6 +26,8 @@ const alongSpain = (a: Buoy, b: Buoy) => {
 
 /** Feu de fraîcheur, selon la cadence de la station (règle commune avec le site, src/rules.ts) : vert qui clignote (en direct),
  *  sable (récente), gris (ancienne ou muette). */
+const STATUS = { live: 'En direct', recent: 'Récente', old: 'Ancienne', off: 'Indisponible' } as const;
+
 function Lamp({ b }: { b: Buoy; i?: number }) {
   return <BuoyBadge size={30} f={freshOf(b)} />;   // V2 : même pictogramme que sur la carte (halo statique en direct)
 }
@@ -66,7 +68,8 @@ function BuoyLine({ b, i, note, first, onOpen }: { b: Buoy; i: number; note?: st
       <Lamp b={b} i={i} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={st.name} numberOfLines={1}>{b.name}</Text>
-        <Text style={st.sub} numberOfLines={1}><Text style={[f === 'live' && st.subLive, stale && st.subOld]}>{b.silent ? `pas de mesure depuis ${dayTxt(b.time)}` : f === 'live' ? `en direct · ${ageTxt(b.time)}` : ageTxt(b.time)}</Text>{note ? ` · ${note}` : ''}</Text>
+        {/* statut en mots, puis l'âge, puis la note ; jamais tronqué (deux lignes au besoin) */}
+        <Text style={st.sub} numberOfLines={2}><Text style={[st.status, f === 'live' && st.subLive, stale && st.subOld]}>{STATUS[f]}</Text> · {b.silent ? `pas de mesure depuis ${dayTxt(b.time)}` : ageTxt(b.time)}{note ? ` · ${note}` : ''}</Text>
       </View>
       {perTxt(b) ? <Text style={[st.metaT, stale && { color: C.ink3 }]}>{perTxt(b)}</Text> : null}
       <View style={[st.val, stale && st.valOld, b.silent && { opacity: 0.45 }]} accessibilityLabel={`${fr(b.hs)} mètre, ${f === 'live' ? 'en direct' : f === 'recent' ? 'mesure récente' : 'mesure ancienne'}`}>
@@ -116,7 +119,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
           <Pressable onPress={() => onOpen(M.b)} style={({ pressed }) => [st.hero, pressed && { opacity: 0.9 }]}>
             <View style={st.heroTop}>
               <Lamp b={M.b} />
-              <Text style={st.heroK} numberOfLines={1}>{M.isRef ? 'RÉFÉRENCE' : 'ALTERNATIVE'} · {offsh(M.b) ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
+              <Text style={st.heroK} numberOfLines={2}>{M.isRef ? 'RÉFÉRENCE' : 'ALTERNATIVE'} · {offsh(M.b) ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
             </View>
             <View style={st.heroRow}>
               <Text style={st.heroH}>{fr(M.b.hs)}<Text style={st.heroU}> m</Text></Text>
@@ -206,11 +209,12 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
           </View>
 
           <View style={st.card}>
-            <Text style={st.cardT}>48 heures</Text>
+            <Text style={st.cardT}>24 h mesurées, 24 h prévues</Text>
             <Chart d={d} />
             <View style={st.legRow}>
-              <View style={st.legI}><View style={[st.legL, { backgroundColor: C.measure }]} /><Text style={st.legS}>mesuré (m)</Text></View>
-              <View style={st.legI}><View style={[st.legL, { backgroundColor: C.ink, opacity: 0.75 }]} /><Text style={st.legS}>prévu</Text></View>
+              <View style={st.legI}><View style={[st.legL, { backgroundColor: C.measure }]} /><Text style={st.legS}>mesuré à la bouée (m)</Text></View>
+              {/* la source de la prévision est dite : modèle au point de la bouée, ou prévision du spot le plus proche */}
+              <View style={[st.legI, { flexShrink: 1 }]}><View style={[st.legL, { backgroundColor: C.ink, opacity: 0.75 }]} /><Text style={st.legS}>{srcWords(d.model_src)}</Text></View>
               <Info lines={[`Prévu : ${d.model_src}.`, 'C’est la prévision publiée aujourd’hui, pas celle faite avant chaque mesure.']} />
             </View>
           </View>
@@ -263,30 +267,35 @@ function Tile({ k, v, s, dir, light }: { k: string; v: string; s?: string; dir?:
   );
 }
 
-/** Courbe : trait plein = mesure de la bouée, tirets dorés = prévision au même endroit, trait vertical = maintenant. */
+/** Source de la prévision en clair (retour du porteur) : « prévu au spot La Grande Plage » ou « prévu par le modèle à la bouée ». */
+const srcWords = (src: string) => (/^prévision du spot /.test(src) ? `prévu au spot ${src.slice(18)}` : /bouée/.test(src) ? 'prévu par le modèle à la bouée' : `prévu (${src})`);
+
+/** Courbe sur 48 h EXACTES autour de maintenant (retour du porteur : l'ancienne courbe allait du premier relevé à la fin de
+ *  la prévision, soit jusqu'à 4 jours) : 24 h de relevés, 24 h de prévision. Trait plein doré = mesure, tirets = prévision,
+ *  trait vertical = maintenant. Rien n'est dessiné hors du cadre. */
 function Chart({ d }: { d: BuoySheet }) {
-  const W = 330, H = 150, P = { l: 26, r: 8, t: 10, b: 20 };
+  const W = 330, H = 150, P = { l: 26, r: 8, t: 10, b: 20 }, tz = d.tz || 'Europe/Paris';
   const ts = (t: string) => tMs(t);   // instants exacts (issue #2)
-  const obs = d.obs.filter(o => o.hs != null && Number.isFinite(ts(o.t)));
-  if (obs.length < 2) return <Text style={st.legS}>Pas assez de relevés récents.</Text>;
-  // prévision coupée au cadre : rien avant le premier relevé (revue de René : la courbe sortait de l'aire)
-  const t0 = ts(obs[0].t), mod = d.model.filter(m => m.hs != null && ts(m.t) >= t0);
-  const t1 = Math.max(ts(obs[obs.length - 1].t), mod.length ? ts(mod[mod.length - 1].t) : 0);
+  const now = Date.now(), t0 = now - 24 * 36e5, t1 = now + 24 * 36e5;
+  const obs = d.obs.filter(o => o.hs != null && ts(o.t) >= t0 && ts(o.t) <= now);
+  if (obs.length < 2) return <Text style={st.legS}>Pas assez de relevés sur les dernières 24 h.</Text>;
+  const mod = d.model.filter(m => m.hs != null && ts(m.t) >= ts(obs[0].t) && ts(m.t) <= t1);
   const hmax = Math.max(1, ...obs.map(o => o.hs!), ...mod.map(m => m.hs!)) * 1.15;
-  const X = (t: number) => P.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - P.l - P.r), Y = (h: number) => H - P.b - (h / hmax) * (H - P.t - P.b);
+  const X = (t: number) => P.l + ((t - t0) / (t1 - t0)) * (W - P.l - P.r), Y = (h: number) => H - P.b - (h / hmax) * (H - P.t - P.b);
   const line = (pts: { t: string; hs: number | null }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(ts(p.t)).toFixed(1)},${Y(p.hs!).toFixed(1)}`).join(' ');
-  const now = X(Date.now()), ticks = [0, hmax / 2, hmax].map(v => Math.round(v * 2) / 2);
+  const xn = X(now), ticks = [0, hmax / 2, hmax].map(v => Math.round(v * 2) / 2);
   return (
-    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: 10 }}>
+    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: 10 }} accessibilityLabel={`Hauteur mesurée sur 24 heures, de ${fr(Math.min(...obs.map(o => o.hs!)))} à ${fr(Math.max(...obs.map(o => o.hs!)))} mètre, puis prévision sur 24 heures`}>
       {ticks.map(v => <Line key={v} x1={P.l} x2={W - P.r} y1={Y(v)} y2={Y(v)} stroke={C.line} strokeWidth={1} />)}
       {ticks.map(v => <SvgText key={'t' + v} x={2} y={Y(v) + 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>{fr(v)}</SvgText>)}
-      {now > P.l && now < W - P.r && <Line x1={now} x2={now} y1={P.t} y2={H - P.b} stroke={C.ink3} strokeDasharray="2,4" />}
+      <Line x1={xn} x2={xn} y1={P.t} y2={H - P.b} stroke={C.ink3} strokeDasharray="2,4" />
       {/* D4 / D11 : MESURÉ en or (trait plein), PRÉVU en bleu nuit pointillé */}
       {mod.length > 1 && <Path d={line(mod)} stroke={C.ink} strokeWidth={1.8} strokeDasharray="5,4" fill="none" opacity={0.75} />}
       <Path d={line(obs)} stroke={C.measure} strokeWidth={2.6} fill="none" strokeLinejoin="round" />
       <Circle cx={X(ts(obs[obs.length - 1].t))} cy={Y(obs[obs.length - 1].hs!)} r={4} fill={C.measure} />
-      <SvgText x={P.l} y={H - 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>{obs[0].t.slice(8, 10)}/{obs[0].t.slice(5, 7)} {obs[0].t.slice(11, 13)}h</SvgText>
-      <SvgText x={Math.min(now, W - 40)} y={H - 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>maintenant</SvgText>
+      <SvgText x={P.l} y={H - 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>{`hier ${hhIn(t0, tz)}`}</SvgText>
+      <SvgText x={xn} y={H - 4} fontSize={10} fontFamily={F.tX} fill={C.ink2} textAnchor="middle">maintenant</SvgText>
+      <SvgText x={W - P.r} y={H - 4} fontSize={10} fontFamily={F.tB} fill={C.ink3} textAnchor="end">{`demain ${hhIn(t1, tz)}`}</SvgText>
     </Svg>
   );
 }
@@ -316,6 +325,7 @@ const st = themed(() => StyleSheet.create({
   lamp: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.live },
   name: { fontFamily: F.tX, fontSize: 16, color: C.ink },
   sub: { fontFamily: F.t, fontSize: 12.5, color: C.ink2, marginTop: 2 },
+  status: { fontFamily: F.tX },
   val: { height: 36, minWidth: 54, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.pill, alignItems: 'center', justifyContent: 'center' },
   valT: { fontFamily: F.num, fontSize: 16, color: C.sandText, letterSpacing: -0.5 },
   valU: { fontFamily: F.tX, fontSize: 10.5, letterSpacing: 0 },

@@ -36,7 +36,7 @@ export default function MaCote() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: st.page.backgroundColor }} contentContainerStyle={{ paddingTop: ins.top + 10, paddingBottom: pad }}>
-      <Band colors={amb.band} height={ins.top + 250} phase={amb.phase} />
+      <Band colors={amb.band} height={ins.top + 250} phase={amb.phase} fadeTo={st.page.backgroundColor as string} />
       <View style={st.top}>
         <Text style={st.h1}>Ma côte</Text>
         {spots.length >= 2 && (
@@ -139,13 +139,18 @@ function Strip({ s }: { s: SpotLite }) {
           <Defs><LinearGradient id={`f${s.slug}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={OG.ocean} stopOpacity={0.32} /><Stop offset="1" stopColor={OG.ocean} stopOpacity={0.02} /></LinearGradient></Defs>
           {nights.map(([a, b], i) => <Rect key={i} x={a} y={0} width={b - a} height={CH} fill={isDark() ? '#000000' : C.ink} opacity={isDark() ? 0.22 : 0.045} />)}
           {[1, 2].map(m => <Line key={m} x1={0} x2={w} y1={y(m)} y2={y(m)} stroke={C.ink} strokeOpacity={0.07} />)}
+          {/* repères temporels : minuit en pointillé, petites graduations toutes les 6 h */}
+          {pts.filter(p => p.k > 0 && p.k < 48 && p.p.h % 6 === 0).map(p => p.p.h === 0
+            ? <Line key={p.k} x1={x(p.k)} x2={x(p.k)} y1={0} y2={CH} stroke={C.ink} strokeOpacity={0.22} strokeDasharray="2 3" />
+            : <Line key={p.k} x1={x(p.k)} x2={x(p.k)} y1={CH - 5} y2={CH} stroke={C.ink} strokeOpacity={0.3} />)}
           {!!line && <Path d={`${line} L${x(48)},${CH} L0,${CH} Z`} fill={`url(#f${s.slug})`} />}
           {!!line && <Path d={line} fill="none" stroke={isDark() ? '#7cc0e0' : OG.oceanDeep} strokeWidth={2} strokeLinecap="round" />}
           <SvgText x={w - 2} y={y(2) - 3} fontSize={8.5} fontFamily={F.tB} fill={C.ink3} textAnchor="end">2 m</SvgText>
         </Svg>
       )}
       <View style={st.hrs}>
-        {pts.filter(p => p.k > 0 && p.k < 48 && p.p.h % 6 === 0).map(p => (
+        <Text style={[st.hr, st.hrNow, { left: 0 }]}>maint.</Text>
+        {pts.filter(p => p.k > 2 && p.k < 48 && p.p.h % 6 === 0).map(p => (
           <Text key={p.k} style={[st.hr, { left: pct(p.k) }, p.p.h === 0 && st.hrDay]}>{p.p.h === 0 ? J[p.p.wd] : `${p.p.h} h`}</Text>
         ))}
       </View>
@@ -188,7 +193,8 @@ const st = themed(() => StyleSheet.create({
   s: { fontFamily: F.tB, fontSize: 11.5, color: C.ink2 },
   curveBox: { height: CH + 26, justifyContent: 'center' },
   hrs: { height: 13, marginTop: 2 },
-  hr: { position: 'absolute', width: 44, marginLeft: -22, textAlign: 'center', fontFamily: F.tB, fontSize: 9.5, color: C.ink3 },
+  hr: { position: 'absolute', width: 44, marginLeft: -22, textAlign: 'center', fontFamily: F.tB, fontSize: 10, color: C.ink2 },
+  hrNow: { marginLeft: 0, textAlign: 'left', fontFamily: F.tX, color: C.ink },
   hrDay: { fontFamily: F.tX, color: C.ink },
   winds: { height: 13 },
   wArrow: { position: 'absolute', top: 1, width: 12, marginLeft: -6, alignItems: 'center' },

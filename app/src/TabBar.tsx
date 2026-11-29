@@ -85,7 +85,7 @@ const st = StyleSheet.create({
   pill: { position: 'absolute', left: 22, right: 22, height: FLOAT_BAR_H, padding: 6 },
   inner: { flex: 1, flexDirection: 'row' },
   bubble: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: (FLOAT_BAR_H - 12) / 2,
-    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+    shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: (FLOAT_BAR_H - 12) / 2 },
   t: { fontFamily: F.tB, fontSize: 11 },
 });

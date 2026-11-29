@@ -28,6 +28,8 @@ const JOUR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'sa
 const COL = 46, GAP = 3, TIDE_H = 58;
 /** Orientation du vent posée sur le bandeau d'ambiance : mêmes catégories, teintes éclaircies pour le contraste. */
 const catOnBand = (c: WindCat | null) => (c === 'offshore' || c === 'side-off' ? '#8fe6d2' : c === 'de côté' ? '#d3dde2' : c === 'onshore' ? '#ffb08f' : OG.onAbyss2);
+/** Frise affinée (retour du porteur, 29/11) : mêmes codes couleur, en teinte adoucie ; l'heure choisie garde la couleur pleine. */
+const soft = (c: string) => (c.startsWith('hsl(') ? c.replace('hsl(', 'hsla(').replace(/\)$/, isDark() ? ', 0.6)' : ', 0.5)') : c);
 const catCol = (c: WindCat | null) => (c === 'offshore' || c === 'side-off' ? C.off : c === 'de côté' ? C.side : c === 'onshore' ? C.on : 'transparent');
 
 export default function SpotSheet({ spot }: { spot: SpotLite }) {
@@ -174,12 +176,12 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
                       accessibilityLabel={`${h} heures${night(i) ? ', de nuit' : ''} : houle ${fr(sheet.hs[i])} mètre, ${sheet.tp[i] != null ? Math.round(sheet.tp[i]!) + ' secondes' : ''}, vent ${fr(sheet.wind[i], 0)} kilomètres heure${c ? ', ' + WIND_WORD[c] : ''}`}
                       accessibilityState={{ selected: on }}>
                       <Text style={[st.hh, night(i) && st.hhNight, on && st.hhOn]}>{night(i) && !on ? '☾ ' : ''}{h}h</Text>
-                      <View style={[st.cell, { height: 44, backgroundColor: sizeCell(sheet.hs[i]) }, on && st.cellOn]}>
+                      <View style={[st.cell, { height: 44, backgroundColor: on ? sizeCell(sheet.hs[i]) : soft(sizeCell(sheet.hs[i])) }, on && st.cellOn]}>
                         <Text style={st.cBig}>{fr(sheet.hs[i])}</Text>
                         <Arrow dir={sheet.dir[i]} size={9} color={C.ink} />
                       </View>
-                      <View style={[st.cell, { height: 30, backgroundColor: periodCell(sheet.tp[i]) }, on && st.cellOn]}><Text style={st.cMid}>{sheet.tp[i] != null ? Math.round(sheet.tp[i]!) : '—'}</Text></View>
-                      <View style={[st.cell, { height: 40, backgroundColor: windCell(sheet.wind[i]), borderBottomWidth: 4, borderBottomColor: catCol(c) }, on && st.cellOn]}>
+                      <View style={[st.cell, { height: 30, backgroundColor: on ? periodCell(sheet.tp[i]) : soft(periodCell(sheet.tp[i])) }, on && st.cellOn]}><Text style={st.cMid}>{sheet.tp[i] != null ? Math.round(sheet.tp[i]!) : '—'}</Text></View>
+                      <View style={[st.cell, { height: 40, backgroundColor: on ? windCell(sheet.wind[i]) : soft(windCell(sheet.wind[i])), borderBottomWidth: 3, borderBottomColor: catCol(c) }, on && st.cellOn]}>
                         <Arrow dir={sheet.wdir[i]} size={11} color={C.ink} />
                         <Text style={st.cMid}>{fr(sheet.wind[i], 0)}</Text>
                       </View>
@@ -330,8 +332,8 @@ const st = themed(() => StyleSheet.create({
   hhNight: { color: C.ink3, fontFamily: F.tB },
   hh: { fontFamily: F.tX, fontSize: 11.5, color: C.ink2, textAlign: 'center', height: 22, lineHeight: 22, borderRadius: 11, overflow: 'hidden' },
   hhOn: { backgroundColor: OG.abyss, color: OG.onAbyss },
-  cell: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 1, overflow: 'hidden' },
-  cellOn: { borderWidth: 2, borderColor: C.ink },
+  cell: { borderRadius: 9, alignItems: 'center', justifyContent: 'center', gap: 1, overflow: 'hidden' },
+  cellOn: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: isDark() ? 'rgba(253,251,247,0.55)' : 'rgba(10,34,51,0.35)' },
   cBig: { fontFamily: F.num, fontSize: 14.5, color: C.ink, letterSpacing: -0.7 },
   cMid: { fontFamily: F.tX, fontSize: 12.5, color: C.ink },
   gust: { fontFamily: F.tB, fontSize: 11, color: C.ink2, textAlign: 'center', height: 20, lineHeight: 20 },

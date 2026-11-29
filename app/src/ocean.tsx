@@ -31,7 +31,7 @@ export const OG = {
 export const SHADOW = {
   soft: { shadowColor: OG.abyss, shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   float: { shadowColor: OG.abyss, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  deep: { shadowColor: '#000', shadowOpacity: 0.32, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  deep: { shadowColor: '#000', shadowOpacity: 0.24, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 12 },   // plus diffuse (finitions du 29/11)
 } as const;
 
 /** Durées et ressorts communs (0,2 à 0,4 s), tous coupés par « réduire les animations ». */
@@ -42,7 +42,7 @@ export type GlassKind = 'float' | 'abyss' | 'card';
 const MATTER = {
   float: { tint: 'systemThinMaterialLight', fill: 'rgba(253,251,247,0.58)', solid: OG.nacre, border: OG.hairWhite, hi: 'rgba(255,255,255,0.9)' },
   floatDark: { tint: 'systemThinMaterialDark', fill: 'rgba(24,36,48,0.55)', solid: '#1c2a35', border: 'rgba(253,240,225,0.2)', hi: 'rgba(255,236,220,0.14)' },
-  abyss: { tint: 'systemThinMaterialDark', fill: 'rgba(12,40,60,0.72)', solid: OG.abyss, border: OG.hairAbyss, hi: 'rgba(255,255,255,0.14)' },
+  abyss: { tint: 'systemThinMaterialDark', fill: 'rgba(12,40,60,0.6)', solid: OG.abyss, border: OG.hairAbyss, hi: 'rgba(255,255,255,0.12)' },
   card: { tint: 'systemThinMaterialLight', fill: 'rgba(253,251,247,0.86)', solid: OG.nacre, border: OG.hairWhite, hi: '#ffffff' },
   cardDark: { tint: 'systemThinMaterialDark', fill: 'rgba(22,36,44,0.86)', solid: '#16242c', border: 'rgba(243,239,230,0.12)', hi: 'rgba(255,255,255,0.08)' },
 } as const;
@@ -124,7 +124,7 @@ export function SkyVeil({ colors, height }: { colors: readonly [string, string, 
 /** Bandeau d'ambiance des écrans (Ma côte, fiche), V2 validée le 29/11 : dégradé + lumière ORGANIQUE à la place du grand
  *  cercle. Aube / crépuscule : horizon, lueur basse et quelques reflets statiques sur l'eau (« océan au couchant ») ;
  *  jour : lueur douce en haut ; nuit : seulement deux lignes de houle. Rien d'animé. */
-export function Band({ colors, height, phase }: { colors: readonly [string, string, string]; height: number; phase: Phase }) {
+export function Band({ colors, height, phase, fadeTo }: { colors: readonly [string, string, string]; height: number; phase: Phase; fadeTo?: string }) {
   const id = 'band' + useId().replace(/[^a-zA-Z0-9]/g, ''), low = phase === 'aube' || phase === 'crepuscule', hz = height * 0.52;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height }}>
@@ -144,6 +144,8 @@ export function Band({ colors, height, phase }: { colors: readonly [string, stri
         <Path d={`M-10 ${height - 58}c40-7 80-7 120 0s80 7 120 0 80-7 120 0 60 5 60 5`} stroke="#fdfbf7" strokeOpacity={0.1} strokeWidth={1.2} fill="none" />
         <Path d={`M-10 ${height - 36}c46-8 92-8 138 0s92 8 138 0 92-8 138 0`} stroke="#fdfbf7" strokeOpacity={0.07} strokeWidth={1.2} fill="none" />
       </Svg>
+      {/* fondu doux vers le fond de l'écran (retour du porteur : transition trop franche) */}
+      {!!fadeTo && /^#[0-9a-f]{6}$/i.test(fadeTo) && <LinearGradient colors={[`${fadeTo}00`, fadeTo]} locations={[0, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.45 }} />}
     </View>
   );
 }
