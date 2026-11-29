@@ -6,7 +6,8 @@
 
 - **Bouée de référence** (site et appli, PR #23, non publiée) : la référence d'un spot est géographique et ne bascule plus en silence quand sa mesure vieillit (le VVF passait d'Anglet à Donostia). Une bouée plus fraîche est dite en clair (« En direct aussi : … ») ; l'alternative ne remplace la référence que si celle-ci est indisponible. Voir [regles-communes.md](regles-communes.md) §4 et [appli-experience.md](appli-experience.md), section 15.
 - **Appli, revue de René** : repères de carte sans animation, recapture ciblée des repères, mémo d'ambiance cohérent, jour solaire du lieu pour le lever et le coucher.
-- **Ocean Glass V2** : aperçus haute fidélité présentés au porteur (six écrans), en attente de validation avant la finition graphique.
+- **Ocean Glass V2** : aperçus validés par le porteur puis implémentés dans Expo Go (pictogramme de bouée et priorité sur la carte, crépuscule, Ma côte avec courbes 48 h, mesure compacte sur la fiche spot, historique réel des bouées, petits défauts corrigés). Voir [appli-experience.md](appli-experience.md), section 16.
+- **Étude MapLibre** (sans migration) : bénéfices, contraintes, coûts, risques. Voir [etude-maplibre.md](etude-maplibre.md).
 
 ## 28/11/2026
 

@@ -10,10 +10,10 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import Arrow from './Arrow';
 import { ageTxt, freshOf, fr, loadSheetShared, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat } from './data';
-import { Band, Beacon, Glass, OG, useAmbiance } from './ocean';
+import { Band, BuoyBadge, Glass, OG, useAmbiance } from './ocean';
 import { valueAt } from './series';
 import Stamp from './Stamp';
 import { useData, useMinute } from './store';
@@ -22,7 +22,6 @@ import { C, F, isDark, sizeCell, themed } from './theme';
 import { partsIn, placeTz, tMs } from './time';
 
 const J = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-const STEP = 3, N = 16;   // 16 colonnes de 3 h = 48 h
 
 export default function MaCote() {
   const { index, favs, setCompare } = useData();
@@ -90,10 +89,12 @@ function FavCard({ s }: { s: SpotLite }) {
       <Strip s={s} />
       {ref && (
         <View style={st.buoy}>
-          <Beacon size={6} live={freshOf(ref.b) === 'live'} rings={0} dim={['old', 'off'].includes(freshOf(ref.b))} />
+          <BuoyBadge size={24} f={freshOf(ref.b)} />
           <Text style={st.bk} numberOfLines={1}>{ref.isRef ? '' : 'Alt. '}{ref.b.name}</Text>
           <Text style={st.bv}>{fr(ref.b.hs)} m{perTxt(ref.b) ? ` · ${perTxt(ref.b)}` : ''}</Text>
-          <Text style={st.ba} numberOfLines={1}>{ageTxt(ref.b.time)}</Text>
+          <Text style={st.ba}>{ageTxt(ref.b.time)}</Text>
+          {/* alternative dite en clair (règle commune V2) ; l'âge de la référence passe avant, jamais tronqué */}
+          {ref.alt && <Text style={st.balt} numberOfLines={1}>{freshOf(ref.alt.b) === 'live' ? '● ' : ''}{ref.alt.b.name} {fr(ref.alt.b.hs)}</Text>}
         </View>
       )}
       </Glass>
@@ -101,8 +102,11 @@ function FavCard({ s }: { s: SpotLite }) {
   );
 }
 
-/** Mini-frise 48 h : une colonne toutes les 3 h à partir de l'heure pleine en cours, barre de houle à l'échelle 0-3 m
- *  (couleur de la frise), filet d'orientation du vent. Valeurs lues par instant exact (src/series.ts). */
+/** Courbe de houle 48 h (V2 validée le 29/11) : prévision du spot heure par heure, lue par instant exact (src/series.ts),
+ *  sur une ÉCHELLE COMMUNE 0–3 m pour comparer les favoris d'un coup d'œil ; nuits ombrées (lever / coucher publiés du
+ *  spot), repères toutes les 6 h, flèches de vent toutes les 3 h colorées selon l'orientation à la plage. Aucune mesure n'est
+ *  posée sur la courbe (lieu et instants différents) : la bouée a sa propre ligne sous la courbe. */
+const CH = 60, TOP = 3, W = 329;   // repère fixe étiré à la largeur de la carte (pas de mesure à l'affichage)
 function Strip({ s }: { s: SpotLite }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [err, setErr] = useState(false);
@@ -111,38 +115,58 @@ function Strip({ s }: { s: SpotLite }) {
     loadSheetShared(s.slug).then(r => { if (alive) setSheet(r.data); }, () => { if (alive) setErr(true); });
     return () => { alive = false; };
   }, [s.slug]);
-  if (!sheet) return <View style={st.strip}><Text style={st.stripMsg}>{err ? 'Prévision 48 h indisponible hors connexion' : ' '}</Text></View>;
-  const t0 = tMs(sheet.t0), tz = placeTz(sheet), start = Math.floor(Date.now() / 36e5) * 36e5;
-  const cols = Array.from({ length: N }, (_, k) => {
-    const ms = start + k * STEP * 36e5, p = partsIn(ms, tz);
-    const hs = valueAt(t0, sheet.hs, ms), w = valueAt(t0, sheet.wind, ms), wd = valueAt(t0, sheet.wdir, ms);
-    return { ms, p, hs, tp: valueAt(t0, sheet.tp, ms), c: windCat(w, wd, sheet.ori) };
+  if (!sheet) return <View style={st.curveBox}><Text style={st.stripMsg}>{err ? 'Prévision 48 h indisponible hors connexion' : ' '}</Text></View>;
+  const t0 = tMs(sheet.t0), tz = placeTz(sheet), start = Math.floor(Date.now() / 36e5) * 36e5, end = start + 48 * 36e5;
+  const pts = Array.from({ length: 49 }, (_, k) => { const ms = start + k * 36e5; return { k, ms, p: partsIn(ms, tz), hs: valueAt(t0, sheet.hs, ms) }; });
+  const vals = pts.map(p => p.hs).filter((v): v is number => v != null);
+  // shortcut: une houle de plus de 3 m agrandit l'échelle de CETTE carte seulement ; échelle partagée entre cartes si ça arrive souvent
+  const top = Math.max(TOP, Math.ceil(Math.max(0, ...vals)));
+  const w = W, x = (k: number) => (k * w) / 48, pct = (k: number) => `${(k / 48) * 100}%` as const, y = (v: number) => CH - (v / top) * (CH - 4);
+  const line = curve(pts.map(p => (p.hs == null ? null : [x(p.k), y(p.hs)] as [number, number])));
+  const nights = (sheet.sun?.sunset || []).map((st0, i) => [tMs(st0), sheet.sun!.sunrise[i + 1] ? tMs(sheet.sun!.sunrise[i + 1]) : NaN])
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > start && a < end)
+    .map(([a, b]) => [x((Math.max(a, start) - start) / 36e5), x((Math.min(b, end) - start) / 36e5)]);
+  const winds = pts.filter(p => p.k % 3 === 0).map(p => {
+    const v = valueAt(t0, sheet.wind, p.ms), d = valueAt(t0, sheet.wdir, p.ms);
+    return { k: p.k, d, c: windCat(v, d, sheet.ori) };
   });
-  const top = Math.max(3, ...cols.map(c => c.hs ?? 0));
-  const max = cols.reduce((a, c) => ((c.hs ?? -1) > (a.hs ?? -1) ? c : a), cols[0]);
-  const cc = (c: (typeof cols)[number]['c']) => (c === 'offshore' || c === 'side-off' ? C.off : c === 'de côté' ? C.side : c === 'onshore' ? C.on : 'transparent');
+  const cc = (c: ReturnType<typeof windCat>) => (c === 'offshore' || c === 'side-off' ? C.off : c === 'de côté' ? C.side : c === 'onshore' ? C.on : C.ink3);
+  const lo = vals.length ? Math.min(...vals) : null, hi = vals.length ? Math.max(...vals) : null;
   return (
-    <View accessibilityLabel={`48 prochaines heures : houle la plus haute ${fr(max.hs)} mètre ${J[max.p.wd]} ${max.p.h} heures`}>
-      <View style={st.strip}>
-        {/* échelle discrète des barres (retour du porteur) : haut = 3 m (ou le maximum s'il est plus haut), trait à mi-hauteur */}
-        <View style={st.scale} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={st.scaleT}>{fr(top, top % 1 ? 1 : 0)} m</Text>
-          <Text style={st.scaleT}>{fr(top / 2, (top / 2) % 1 ? 1 : 0)}</Text>
-          <Text style={st.scaleT}>0</Text>
-        </View>
-        {cols.map((c, k) => (
-          <View key={k} style={st.col}>
-            <View style={st.barBox}>
-              <View style={st.mid} />
-              {c.hs != null && <View style={[st.bar, { height: `${Math.max(4, (c.hs / top) * 100)}%`, backgroundColor: sizeCell(c.hs) }]} />}
-            </View>
-            <View style={[st.wind, { backgroundColor: cc(c.c) }]} />
-            <Text style={[st.hh, c.p.h < 3 && st.hhDay]}>{c.p.h < 3 ? J[c.p.wd] : c.p.h % 6 === 0 ? `${c.p.h}h` : ''}</Text>
-          </View>
+    <View accessibilityLabel={hi != null ? `48 prochaines heures : houle de ${fr(lo)} à ${fr(hi)} mètre` : 'Prévision 48 h indisponible'}>
+      {(
+        <Svg width="100%" height={CH} viewBox={`0 0 ${W} ${CH}`} preserveAspectRatio="none">
+          <Defs><LinearGradient id={`f${s.slug}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={OG.ocean} stopOpacity={0.32} /><Stop offset="1" stopColor={OG.ocean} stopOpacity={0.02} /></LinearGradient></Defs>
+          {nights.map(([a, b], i) => <Rect key={i} x={a} y={0} width={b - a} height={CH} fill={isDark() ? '#000000' : C.ink} opacity={isDark() ? 0.22 : 0.045} />)}
+          {[1, 2].map(m => <Line key={m} x1={0} x2={w} y1={y(m)} y2={y(m)} stroke={C.ink} strokeOpacity={0.07} />)}
+          {!!line && <Path d={`${line} L${x(48)},${CH} L0,${CH} Z`} fill={`url(#f${s.slug})`} />}
+          {!!line && <Path d={line} fill="none" stroke={isDark() ? '#7cc0e0' : OG.oceanDeep} strokeWidth={2} strokeLinecap="round" />}
+          <SvgText x={w - 2} y={y(2) - 3} fontSize={8.5} fontFamily={F.tB} fill={C.ink3} textAnchor="end">2 m</SvgText>
+        </Svg>
+      )}
+      <View style={st.hrs}>
+        {pts.filter(p => p.k > 0 && p.k < 48 && p.p.h % 6 === 0).map(p => (
+          <Text key={p.k} style={[st.hr, { left: pct(p.k) }, p.p.h === 0 && st.hrDay]}>{p.p.h === 0 ? J[p.p.wd] : `${p.p.h} h`}</Text>
         ))}
+      </View>
+      <View style={st.winds} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {winds.map(v => v.d != null && <View key={v.k} style={[st.wArrow, { left: pct(v.k) }]}><Arrow dir={v.d} size={11} color={cc(v.c)} /></View>)}
       </View>
     </View>
   );
+}
+
+/** Courbe lissée (Catmull-Rom) par segments continus ; un trou de données coupe la courbe (jamais de valeur inventée). */
+function curve(p: ([number, number] | null)[]) {
+  let d = '';
+  for (let i = 0; i < p.length; i++) {
+    const b = p[i]; if (!b) continue;
+    const a = p[i - 1];
+    if (!a) { d += `M${b[0].toFixed(1)},${b[1].toFixed(1)}`; continue; }
+    const z = p[i - 2] ?? a, c = p[i + 1] ?? b;
+    d += ` C${(a[0] + (b[0] - z[0]) / 6).toFixed(1)},${(a[1] + (b[1] - z[1]) / 6).toFixed(1)} ${(b[0] - (c[0] - a[0]) / 6).toFixed(1)},${(b[1] - (c[1] - a[1]) / 6).toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`;
+  }
+  return d;
 }
 
 const st = themed(() => StyleSheet.create({
@@ -162,7 +186,13 @@ const st = themed(() => StyleSheet.create({
   v: { fontFamily: F.num, fontSize: 17, color: C.ink, letterSpacing: -0.6 },
   u: { fontFamily: F.tB, fontSize: 10.5, letterSpacing: 0 },
   s: { fontFamily: F.tB, fontSize: 11.5, color: C.ink2 },
-  strip: { flexDirection: 'row', gap: 2, height: 62, alignItems: 'flex-end' },
+  curveBox: { height: CH + 26, justifyContent: 'center' },
+  hrs: { height: 13, marginTop: 2 },
+  hr: { position: 'absolute', width: 44, marginLeft: -22, textAlign: 'center', fontFamily: F.tB, fontSize: 9.5, color: C.ink3 },
+  hrDay: { fontFamily: F.tX, color: C.ink },
+  winds: { height: 13 },
+  wArrow: { position: 'absolute', top: 1, width: 12, marginLeft: -6, alignItems: 'center' },
+  balt: { flexShrink: 1, fontFamily: F.tX, fontSize: 10.5, color: C.onBuoy, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9, backgroundColor: 'rgba(253,251,247,0.1)' },
   stripMsg: { fontFamily: F.tB, fontSize: 12, color: C.ink3, alignSelf: 'center' },
   col: { flex: 1, alignItems: 'stretch', gap: 2 },
   barBox: { height: 38, justifyContent: 'flex-end', borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' },
@@ -178,7 +208,7 @@ const st = themed(() => StyleSheet.create({
   bdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.onBuoy2 },
   bk: { flexShrink: 1, fontFamily: F.tX, fontSize: 11.5, color: C.onBuoy },
   bv: { fontFamily: F.num, fontSize: 12, color: C.measureOnBuoy },
-  ba: { flex: 1, textAlign: 'right', fontFamily: F.tB, fontSize: 11, color: C.onBuoy2 },
+  ba: { marginLeft: 'auto', fontFamily: F.tB, fontSize: 11, color: C.onBuoy2 },
   empty: { marginHorizontal: 12, marginTop: 10, padding: 22, borderRadius: 26, backgroundColor: C.card, gap: 8 },
   emptyT: { fontFamily: F.num, fontSize: 18, color: C.ink, letterSpacing: -0.5 },
   emptyS: { fontFamily: F.t, fontSize: 14, lineHeight: 20, color: C.ink2 },

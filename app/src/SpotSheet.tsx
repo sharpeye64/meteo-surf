@@ -14,7 +14,7 @@ import { ageTxt, Buoy, dayTxt, freshOf, fr, loadSheet, perTxt, refBuoy, regionNa
 import Info from './Info';
 import { Blink } from './Live';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ABYSS_GRADIENT, Beacon, NACRE_GRADIENT, OG, SHADOW, useAmbiance } from './ocean';
+import { ABYSS_GRADIENT, BuoyBadge, NACRE_GRADIENT, OG, SHADOW, useAmbiance } from './ocean';
 import { isDark } from './theme';
 import { Pick, resolveSel } from './selection';
 import { useData, useDataAge, useMinute } from './store';
@@ -131,6 +131,7 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
             <Text style={st.heroS} numberOfLines={1}>{nextTide ? `${nextTide.type === 'PM' ? 'pleine mer' : 'basse mer'}${nextTide.h != null ? ` · ${fr(nextTide.h)} m` : ''}` : 'indicative'}</Text>
           </View>
         </View>
+        {ref ? <RefBuoy r={ref} /> : <Text style={st.noBuoy}>Aucune bouée n’a de mesure exploitable autour de ce spot pour le moment.</Text>}
       </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.days}>
@@ -199,9 +200,6 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
         </View>
         </View>
 
-        {ref ? <RefBuoy r={ref} /> : (
-          <View style={st.card}><Text style={st.cardK}>Bouée de référence</Text><Text style={st.cardS}>Aucune bouée n’a de mesure exploitable autour de ce spot pour le moment.</Text></View>
-        )}
     </Panel>
   );
 }
@@ -231,35 +229,31 @@ function Leg({ c, t }: { c: string; t: string }) {
 
 /** Bouée de référence (même règle que le site) : sa DERNIÈRE mesure, quelle que soit l'heure choisie ; « en direct »
  *  seulement si elle l'est selon la cadence de la station (jamais « maintenant » pour une mesure de 17 h). */
+/** Mesure réelle, version COMPACTE (retour du porteur, 29/11) : une ligne sous les conditions, la frise reste centrale.
+ *  Un toucher ouvre la fiche de la bouée (courbe, relevés, détails). Toujours la mesure de MAINTENANT, avec son âge ; la
+ *  référence permanente est dite, l'alternative aussi (règle commune V2). */
 function RefBuoy({ r }: { r: NonNullable<ReturnType<typeof refBuoy>> }) {
   const { b, k: km, isRef, ref, alt } = r, f = freshOf(b);
   const go = (x: Buoy) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push({ pathname: '/bouee/[slug]', params: { slug: x.slug } }); };
   return (
-    <Pressable onPress={() => go(b)}
-      style={({ pressed }) => [st.buoy, pressed && st.pressed]} accessibilityLabel={`${isRef ? 'Bouée de référence' : `Alternative à la bouée ${ref.b.name}, indisponible : bouée`} ${b.name}, ${f === 'live' ? 'mesure en direct' : 'dernière mesure'} ${fr(b.hs)} mètre, ${ageTxt(b.time)}`}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 26, overflow: 'hidden' }]}>
-        <LinearGradient colors={ABYSS_GRADIENT} style={StyleSheet.absoluteFill} />
-        <View style={st.buoyGlow} />
-      </View>
-      <View style={st.buoyTop}>
-        <View style={{ marginLeft: -16, marginVertical: -16 }}><Beacon size={9} live={f === 'live'} rings={f === 'old' || f === 'off' ? 0 : 1} dim={f === 'old' || f === 'off'} /></View>
-        {f === 'live' && <View style={[st.dot, { backgroundColor: OG.live }]} />}
-        <Text style={st.buoyK} numberOfLines={1}>{!isRef ? 'ALTERNATIVE' : f === 'live' ? 'MESURE EN DIRECT' : 'DERNIÈRE MESURE'} · {b.name.toUpperCase()} · {Math.round(km)} KM</Text>
-      </View>
-      <View style={st.buoyRow}>
-        <Text style={st.buoyV}>{fr(b.hs)}<Text style={st.buoyU}> m</Text></Text>
-        <View style={{ alignItems: 'flex-end', gap: 3 }}>
-          {!!perTxt(b) && <Text style={st.buoyS}>{perTxt(b)}</Text>}
-          {b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={b.dir} size={11} color={OG.gold} /><Text style={st.buoyS}>{sector(b.dir)}</Text></View>}
+    <View style={st.buoy}>
+      <Pressable onPress={() => go(b)} style={({ pressed }) => [st.buoyRow, pressed && st.pressed]}
+        accessibilityRole="button" accessibilityHint="Ouvre la fiche de la bouée"
+        accessibilityLabel={`${isRef ? 'Bouée de référence' : `Alternative, la bouée de référence ${ref.b.name} est indisponible : bouée`} ${b.name}, ${Math.round(km)} kilomètres, ${f === 'live' ? 'mesure en direct' : 'dernière mesure'} ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${ageTxt(b.time)}`}>
+        <BuoyBadge size={30} f={f} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={st.buoyK} numberOfLines={1}>{isRef ? b.name : `Alternative · ${b.name}`} · {Math.round(km)} km</Text>
+          <Text style={st.buoyV} numberOfLines={1}>{fr(b.hs)} m{perTxt(b) ? ` · ${perTxt(b)}` : ''}{b.dir != null ? ` · ${sector(b.dir)}` : ''}</Text>
         </View>
-      </View>
-      <Text style={st.buoyF}>{ageTxt(b.time)}{b.sst != null ? ` · eau ${fr(b.sst, 0)} °C` : ''}  ›</Text>
-      {/* référence permanente : jamais remplacée en silence (P0 V2) */}
+        <Text style={st.buoyA}>{f === 'live' && <Text style={{ color: OG.live }}>● </Text>}{ageTxt(b.time)}  ›</Text>
+      </Pressable>
       {!isRef && <Text style={st.buoyF}>Référence {ref.b.name} indisponible · {ref.b.silent ? `pas de mesure depuis ${dayTxt(ref.b.time)}` : ageTxt(ref.b.time)}</Text>}
-      {alt && <Pressable onPress={() => go(alt.b)} hitSlop={8} accessibilityLabel={`${freshOf(alt.b) === 'live' ? 'Autre mesure en direct' : 'Mesure plus récente'} : bouée ${alt.b.name}, ${fr(alt.b.hs)} mètre, ${ageTxt(alt.b.time)}`}>
-        <Text style={st.buoyF} numberOfLines={1}>{freshOf(alt.b) === 'live' ? 'En direct aussi' : 'Plus récente'} : <Text style={{ color: OG.gold }}>{alt.b.name} {fr(alt.b.hs)} m{perTxt(alt.b) ? ` · ${perTxt(alt.b)}` : ''}</Text> · {Math.round(alt.k)} km · {ageTxt(alt.b.time)}  ›</Text>
-      </Pressable>}
-    </Pressable>
+      {alt && (
+        <Pressable onPress={() => go(alt.b)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${freshOf(alt.b) === 'live' ? 'Autre mesure en direct' : 'Mesure plus récente'} : bouée ${alt.b.name}, ${fr(alt.b.hs)} mètre, ${ageTxt(alt.b.time)}`}>
+          <Text style={st.buoyF} numberOfLines={1}>{freshOf(alt.b) === 'live' ? 'En direct aussi' : 'Plus récente'} : <Text style={{ color: OG.gold }}>{alt.b.name} {fr(alt.b.hs)} m{perTxt(alt.b) ? ` · ${perTxt(alt.b)}` : ''}</Text> · {Math.round(alt.k)} km  ›</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -345,13 +339,11 @@ const st = themed(() => StyleSheet.create({
   card: { marginHorizontal: 12, marginTop: 14, padding: 16, borderRadius: 24, backgroundColor: C.card, gap: 6 },
   cardK: { fontFamily: F.tX, fontSize: 10.5, letterSpacing: 1, color: C.ink3, textTransform: 'uppercase' },
   cardS: { fontFamily: F.t, fontSize: 13.5, color: C.ink2 },
-  buoy: { marginHorizontal: 12, marginTop: 12, padding: 16, borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)', ...SHADOW.deep, shadowOpacity: 0.22 },
-  buoyGlow: { position: 'absolute', left: -40, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(242,198,107,0.10)' },
-  buoyTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  buoyK: { flex: 1, fontFamily: F.tX, fontSize: 10.5, letterSpacing: 0.9, color: OG.onAbyss2 },
-  buoyRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
-  buoyV: { fontFamily: F.num, fontSize: 32, color: OG.gold, letterSpacing: -1.2 },
-  buoyU: { fontFamily: F.tB, fontSize: 14, letterSpacing: 0 },
-  buoyS: { fontFamily: F.tX, fontSize: 13, color: OG.gold },
-  buoyF: { fontFamily: F.t, fontSize: 12, color: OG.onAbyss2, marginTop: 8 },
+  buoy: { marginHorizontal: 12, marginTop: -14, marginBottom: 14, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 22, backgroundColor: 'rgba(10,34,51,0.82)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.4)' },
+  buoyRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
+  buoyK: { fontFamily: F.tX, fontSize: 10, letterSpacing: 0.8, color: OG.onAbyss2, textTransform: 'uppercase' },
+  buoyV: { fontFamily: F.num, fontSize: 14, color: OG.gold, letterSpacing: -0.4, marginTop: 1 },
+  buoyA: { fontFamily: F.tB, fontSize: 11.5, color: OG.onAbyss2 },
+  noBuoy: { marginHorizontal: 18, marginTop: -14, marginBottom: 14, fontFamily: F.t, fontSize: 12.5, color: OG.onAbyss2 },
+  buoyF: { fontFamily: F.t, fontSize: 12, color: OG.onAbyss2, marginTop: 2, marginBottom: 4, marginLeft: 47 },
 }));

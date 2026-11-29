@@ -73,7 +73,6 @@ export function PillBar({ children }: { children: ReactNode }) {
         {!!item && (
           <Animated.View pointerEvents="none" style={[st.bubble, { width: item, transform: [{ translateX: x }] }]}>
             <LinearGradient colors={NACRE_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: (FLOAT_BAR_H - 12) / 2 }]} />
-            <View style={st.bubbleHi} />
           </Animated.View>
         )}
         {children}
@@ -87,7 +86,6 @@ const st = StyleSheet.create({
   inner: { flex: 1, flexDirection: 'row' },
   bubble: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: (FLOAT_BAR_H - 12) / 2,
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
-  bubbleHi: { position: 'absolute', top: 0, left: 14, right: 14, height: 1, backgroundColor: '#ffffff' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: (FLOAT_BAR_H - 12) / 2 },
   t: { fontFamily: F.tB, fontSize: 11 },
 });

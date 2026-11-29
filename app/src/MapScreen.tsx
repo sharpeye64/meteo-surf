@@ -18,9 +18,10 @@ import MapView, { MapType, Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Arrow from './Arrow';
+import type { Fresh } from './rules';
 import { Buoy, freshOf, fr, hav, perTxt, refBuoy, regionName, sector, SpotLite, spotPoint, WIND_WORD, windCat } from './data';
 import { Box, bucketOf, Cluster, clusters, Item, Level, levelOf, place, screenRect, underControls } from './density';
-import { ABYSS_GRADIENT, Beacon, Glass, glassIsDark, OG, SkyVeil, useAmbiance } from './ocean';
+import { ABYSS_GRADIENT, BuoyBadge, Glass, glassIsDark, OG, SkyVeil, SunGlow, useAmbiance } from './ocean';
 import Stamp from './Stamp';
 import { useData, useMinute } from './store';
 import { barBottom, FLOAT_BAR_H } from './TabBar';
@@ -36,10 +37,11 @@ let memRegion: Region | null = null;   // zone gardée pendant la vie de l'appli
 // tailles des repères (px), mesurées sur la maquette D : pastille (pastille de couleur + valeurs), détaillée, balise…
 const COMPACT: Record<Mode, { w: number; h: number }> = { houle: { w: 108, h: 32 }, periode: { w: 98, h: 32 }, vent: { w: 114, h: 32 } };
 const DETAIL = { w: 132, h: 48 };
-const BUOY_DOT = { w: 24, h: 24 };
-const BUOY_LAB = { w: 92, h: 22, dy: 25 };
-const CLUSTER = { w: 146, h: 46 }, CLUSTER_S = { w: 108, h: 30 };
-const BEACON = 13, BEACON_BOX = BEACON * 4, LAB_OVERLAP = 12;   // la balise occupe 52 px, son étiquette remonte de 12 px
+// bouée V2 : pastille du pictogramme (34 px) ; étiquette « signature » (nom, hauteur · période) à sa droite
+const BADGE = 34, BUOY_W = 150, BUOY_PAD = 3;
+const BUOY_DOT = { w: BADGE, h: BADGE };
+const BUOY_LAB = { w: 104, h: BADGE, dx: BADGE / 2 + 6 + 52 };
+const CLUSTER = { w: 146, h: 46 }, CLUSTER_S = { w: 150, h: 30 };   // le petit regroupement garde le nom de la région (retour du porteur)
 
 export default function MapScreen() {
   const { index: idx, offline, isFav, favs } = useData();
@@ -94,7 +96,8 @@ export default function MapScreen() {
       id: `s:${s.slug}`, lat: s.lat, lon: s.lon, prio: (favs.includes(s.slug) ? 1000 : 0) + (val(s) ?? 0),
       sizes: level === 'near' ? [DETAIL, COMPACT[mode]] : [COMPACT[mode]],
     }));
-    shown.forEach(b => items.push({ id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: -1, sizes: [BUOY_LAB] }));
+    // V2 : l'étiquette d'une bouée passe AVANT les spots et les favoris (les mesures sont la signature de Houlalah)
+    shown.forEach(b => items.push({ id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: 2000, sizes: [BUOY_LAB] }));
     return { px, cl: [] as Cluster[], at: place(items, px, 3, obstacles) };
   }, [index, level, bucket, mode, width, favs, val, freshKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -103,11 +106,14 @@ export default function MapScreen() {
     const zones: [number, number, number, number][] = [[0, 0, width, ins.top + 6 + 48 + 8 + 28 + 4], [0, height - bottom - 44 - 6, width, height]];
     const hit = (lat: number, lon: number, b: Box) => underControls(screenRect(lat, lon, b, reg, width, height), zones);
     const out: string[] = [], { at, cl } = placed;
+    // sous les commandes : le repère est MASQUÉ (plus rien derrière le verre, retour du porteur) ; pour une bouée dont seule
+    // l'étiquette déborde, l'étiquette seule (« bl: »)
     if (level === 'far') cl.forEach(c => { if (hit(c.lat, c.lon, at[c.region] === 0 ? CLUSTER : CLUSTER_S)) out.push(c.region); });
-    else {
-      index.spots.forEach(s => { const k = at[`s:${s.slug}`]; if (k >= 0 && hit(s.lat, s.lon, level === 'near' && k === 0 ? DETAIL : COMPACT[mode])) out.push(`s:${s.slug}`); });
-      index.buoys.forEach(b => { if (at[`b:${b.id}`] === 0 && hit(b.lat, b.lon, BUOY_LAB)) out.push(`b:${b.id}`); });
-    }
+    else index.spots.forEach(s => { const k = at[`s:${s.slug}`]; if (hit(s.lat, s.lon, k < 0 ? BUOY_DOT : level === 'near' && k === 0 ? DETAIL : COMPACT[mode])) out.push(`s:${s.slug}`); });
+    index.buoys.forEach(b => {
+      if (hit(b.lat, b.lon, BUOY_DOT)) out.push(`b:${b.id}`);
+      else if (level !== 'far' && at[`b:${b.id}`] === 0 && hit(b.lat, b.lon, BUOY_LAB)) out.push(`bl:${b.id}`);
+    });
     return out.sort().join('|');
   }, [placed, reg, width, height, ins.top, bottom, level, mode, index]);
   const isMasked = useMemo(() => new Set(masked ? masked.split('|') : []), [masked]);
@@ -163,17 +169,17 @@ export default function MapScreen() {
   const markers = useMemo(() => {
     const { at, cl } = placed;
     const beacon = (b: Buoy, label: boolean) => (
-      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} label={label} track={track} onPress={() => open(`b:${b.id}`)} />
+      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} label={label && !isMasked.has(`bl:${b.id}`)} hidden={isMasked.has(`b:${b.id}`)} track={track} onPress={() => open(`b:${b.id}`)} />
     );
     if (level === 'far') {
       return [
-        ...cl.map(c => <ClusterMark key={`r:${c.region}`} c={c} mode={mode} big={at[c.region] === 0 && !isMasked.has(c.region)} track={track} onPress={() => zoomTo(c)} />),
+        ...cl.map(c => <ClusterMark key={`r:${c.region}`} c={c} mode={mode} big={at[c.region] === 0} hidden={isMasked.has(c.region)} track={track} onPress={() => zoomTo(c)} />),
         ...index.buoys.filter(b => fresh[b.id] !== 'off' && at[`b:${b.id}`] === 0).map(b => beacon(b, false)),
       ];
     }
     return [
-      ...index.spots.map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={isMasked.has(`s:${s.slug}`) ? -1 : at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
-      ...index.buoys.filter(b => fresh[b.id] !== 'off').map(b => beacon(b, at[`b:${b.id}`] === 0 && !isMasked.has(`b:${b.id}`))),
+      ...index.spots.map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={isMasked.has(`s:${s.slug}`) ? -2 : at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
+      ...index.buoys.filter(b => fresh[b.id] !== 'off').map(b => beacon(b, at[`b:${b.id}`] === 0)),
     ];
   }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -188,6 +194,7 @@ export default function MapScreen() {
       </MapView>
 
       {/* ambiance : voile de ciel en haut, ombre douce en bas (ne captent aucun toucher) */}
+      {(amb.phase === 'crepuscule' || amb.phase === 'aube') && <SunGlow east={amb.phase === 'aube'} />}
       <SkyVeil colors={amb.veil} height={ins.top + 130} />
       <LinearGradient pointerEvents="none" colors={['rgba(10,34,51,0)', 'rgba(10,34,51,0.22)']} style={[st.shade, { height: bottom + 90 }]} />
 
@@ -289,7 +296,7 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
     : `${s.name}${fav ? ', favori' : ''}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, ${sector(n.dir)}`;
   const big = size === 0 && detail, pill = size === 0 || (detail && size === 1);
   return (
-    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr}
+    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr} tappable={size !== -2}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={fav ? 7 : big ? 6 : pill ? 5 : 1} accessibilityLabel={label}>
       {big ? (
         <View style={[st.detail, fav && st.favPill]}>
@@ -299,48 +306,56 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
       ) : pill ? (
         <View style={[st.pill, fav && st.favPill]}><Values mode={mode} s={s} onDark={fav} />{fav && <Text style={st.star}>★</Text>}</View>
       ) : (
-        <View style={st.hit}><View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} /></View>
+        <View style={st.hit}>{size !== -2 && <View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} />}</View>
       )}
     </Marker>
   );
 }
 
-function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode; big: boolean; track: boolean; onPress: () => void }) {
+function ClusterMark({ c, mode, big, hidden, track, onPress }: { c: Cluster; mode: Mode; big: boolean; hidden: boolean; track: boolean; onPress: () => void }) {
   const u = mode === 'vent' ? ' km/h' : mode === 'periode' ? ' s' : ' m';
   const f = (v: number | null) => (v == null ? '—' : mode === 'houle' ? fr(v) : String(Math.round(v)));
   const range = c.min == null ? '—' : f(c.min) === f(c.max) ? `${f(c.max)}${u}` : `${f(c.min)}–${f(c.max)}${u}`;
   const lo = mode === 'vent' ? windCell(c.min) : mode === 'periode' ? periodCell(c.min) : sizeCell(c.min);
   const hi = mode === 'vent' ? windCell(c.max) : mode === 'periode' ? periodCell(c.max) : sizeCell(c.max);
-  const tr = useTrack(`${big}|${range}|${c.n}|${mode}`) || track;
+  const tr = useTrack(`${big}|${hidden}|${range}|${c.n}|${mode}`) || track;
   return (
-    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr}
+    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr} tappable={!hidden}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={5} accessibilityLabel={`${regionName(c.region)}, ${c.n} spots, ${range}. Toucher pour zoomer`}>
-      <View style={[st.cluster, !big && st.clusterS]}>
-        <LinearGradient colors={[hi, lo]} style={st.cBand} />
-        <View>
-          {big && <Text style={st.cName} numberOfLines={1}>{regionName(c.region)} <Text style={st.cN}>· {c.n}</Text></Text>}
-          <Text style={st.cVal}>{range}</Text>
+      {hidden ? <View style={st.none} /> : (
+        <View style={[st.cluster, !big && st.clusterS]}>
+          <LinearGradient colors={[hi, lo]} style={st.cBand} />
+          {big ? (
+            <View>
+              <Text style={st.cName} numberOfLines={1}>{regionName(c.region)} <Text style={st.cN}>· {c.n}</Text></Text>
+              <Text style={st.cVal}>{range}</Text>
+            </View>
+          ) : <Text style={st.cName} numberOfLines={1}>{regionName(c.region)} <Text style={st.cVal}>{range}</Text></Text>}
         </View>
-      </View>
+      )}
     </Marker>
   );
 }
 
-/** Bouée : balise dorée (or = mesure réelle), statique sur la carte (la pulsation reste dans les fiches) ; ancienne = en retrait. */
-function BuoyMark({ b, f, label, track, onPress }: { b: Buoy; f: string; label: boolean; track: boolean; onPress: () => void }) {
-  const h = label ? BEACON_BOX - LAB_OVERLAP + 22 : BEACON_BOX, tr = useTrack(`${f}|${label}|${b.hs}|${b.tp}|${b.tm}`) || track;
+/** Bouée V2 : pictogramme doré sur abysse (or = mesure réelle), halo STATIQUE en direct (aucune animation dans un repère,
+ *  revue de René). Avec la place : étiquette « signature » (nom, hauteur · période) ; sinon le pictogramme seul ; sous les
+ *  commandes : masquée. Largeur fixe pour que l'ancre tombe au centre du pictogramme. */
+function BuoyMark({ b, f, label, hidden, track, onPress }: { b: Buoy; f: Fresh; label: boolean; hidden: boolean; track: boolean; onPress: () => void }) {
+  const tr = useTrack(`${f}|${label}|${hidden}|${b.hs}|${b.tp}|${b.tm}`) || track, w = label ? BUOY_W : BADGE + 2 * BUOY_PAD;
   return (
-    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr}
-      anchor={{ x: 0.5, y: BEACON_BOX / 2 / h }} zIndex={8}
+    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr} tappable={!hidden}
+      anchor={{ x: (BUOY_PAD + BADGE / 2) / w, y: 0.5 }} zIndex={8}
       accessibilityLabel={`Bouée ${b.name}, mesure ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${f === 'live' ? 'en direct' : f === 'recent' ? 'récente' : 'ancienne'}`}>
-      <View style={{ alignItems: 'center' }}>
-        <Beacon size={BEACON} live={f === 'live'} rings={f === 'old' ? 0 : 1} dim={f === 'old'} still />
-        {label && (
-          <View style={[st.buLab, { marginTop: -LAB_OVERLAP }]}>
-            {f === 'live' && <View style={st.liveDot} />}
-            <Text style={st.buLabT} numberOfLines={1}>{fr(b.hs)} m{perTxt(b) ? ` · ${perTxt(b)}` : ''}</Text>
-          </View>
-        )}
+      <View style={{ width: w, height: BADGE + 2 * BUOY_PAD, opacity: hidden ? 0 : 1 }}>
+        <View style={[st.bu, label && st.buLab]}>
+          <BuoyBadge size={BADGE} f={f} />
+          {label && (
+            <View style={{ flexShrink: 1 }}>
+              <View style={st.buRow}>{f === 'live' && <View style={st.liveDot} />}<Text style={st.buName} numberOfLines={1}>{b.name}</Text></View>
+              <Text style={st.buLabT} numberOfLines={1}>{fr(b.hs)} m{perTxt(b) ? ` · ${perTxt(b)}` : ''}</Text>
+            </View>
+          )}
+        </View>
       </View>
     </Marker>
   );
@@ -377,13 +392,17 @@ const st = themed(() => StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: OG.nacre, ...mark },
   dotFav: { borderColor: OG.abyss, width: 12, height: 12, borderRadius: 6 },
   cluster: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 12, height: 44, borderRadius: 22, backgroundColor: 'rgba(253,251,247,0.95)', borderWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff', ...mark },
-  clusterS: { height: 30, paddingRight: 10 },
+  clusterS: { height: 30, paddingRight: 11, maxWidth: CLUSTER_S.w },
   cBand: { width: 8, alignSelf: 'stretch', marginVertical: 6, borderRadius: 4 },
   cName: { fontFamily: F.tX, fontSize: 11.5, color: OG.ink },
   cN: { fontFamily: F.tB, color: OG.ink3 },
   cVal: { fontFamily: F.num, fontSize: 12.5, color: OG.ink, letterSpacing: -0.4 },
-  buLab: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: 'rgba(10,34,51,0.9)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.5)' },
-  buLabT: { fontFamily: F.num, fontSize: 10.5, color: OG.gold },
+  bu: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, padding: BUOY_PAD, borderRadius: (BADGE + 2 * BUOY_PAD) / 2 },
+  buLab: { paddingRight: 11, maxWidth: BUOY_W, backgroundColor: 'rgba(10,34,51,0.9)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.5)', ...mark },
+  buRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  buName: { fontFamily: F.tX, fontSize: 9.5, letterSpacing: 0.6, color: OG.onAbyss2, textTransform: 'uppercase' },
+  buLabT: { fontFamily: F.num, fontSize: 12, color: OG.gold, letterSpacing: -0.3 },
+  none: { width: 1, height: 1 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: OG.live },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },

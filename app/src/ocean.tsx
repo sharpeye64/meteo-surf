@@ -8,9 +8,11 @@
  *  - Ambiance : voile de carte et bandeaux selon le soleil local (src/ambiance.ts), interpolés dans le temps. */
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNode, useEffect, useMemo, useRef } from 'react';
+import { ReactNode, useEffect, useId, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ambianceAt, BAND, colorsAt, darkMapAt, Phase, sunTimes, VEIL } from './ambiance';
+import type { Fresh } from './rules';
 import { useData, useMinute } from './store';
 import { isDark } from './theme';
 
@@ -119,12 +121,71 @@ export function SkyVeil({ colors, height }: { colors: readonly [string, string, 
   return <LinearGradient pointerEvents="none" colors={colors} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height }} />;
 }
 
-/** Bandeau d'ambiance des écrans (Ma côte, fiche) : dégradé vertical + halo solaire discret. */
+/** Bandeau d'ambiance des écrans (Ma côte, fiche), V2 validée le 29/11 : dégradé + lumière ORGANIQUE à la place du grand
+ *  cercle. Aube / crépuscule : horizon, lueur basse et quelques reflets statiques sur l'eau (« océan au couchant ») ;
+ *  jour : lueur douce en haut ; nuit : seulement deux lignes de houle. Rien d'animé. */
 export function Band({ colors, height, phase }: { colors: readonly [string, string, string]; height: number; phase: Phase }) {
+  const id = 'band' + useId().replace(/[^a-zA-Z0-9]/g, ''), low = phase === 'aube' || phase === 'crepuscule', hz = height * 0.52;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height }}>
       <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
-      {phase !== 'nuit' && <View style={[st.sun, phase === 'jour' ? { right: -60, top: -80 } : { right: 20, top: height * 0.35 }]} />}
+      <Svg width="100%" height={height} viewBox={`0 0 393 ${height}`} preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={id} cx={low ? '28%' : '88%'} cy={low ? `${(hz / height) * 100}%` : '0%'} r="62%">
+            <Stop offset="0" stopColor="#ffd3a8" stopOpacity={low ? 0.6 : phase === 'jour' ? 0.22 : 0} />
+            <Stop offset="1" stopColor="#ffd3a8" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={393} height={height} fill={`url(#${id})`} />
+        {low && <Path d={`M0 ${hz}H393`} stroke="#ffd9b8" strokeOpacity={0.45} strokeWidth={1} />}
+        {low && [[96, 8, 30, 0.5], [86, 15, 50, 0.4], [101, 22, 22, 0.34], [78, 30, 44, 0.26], [118, 37, 28, 0.2]].map(([x, dy, w, o], i) => (
+          <Path key={i} d={`M${x} ${hz + dy}h${w}`} stroke="#ffd3ad" strokeOpacity={o} strokeWidth={1.3} strokeLinecap="round" />
+        ))}
+        <Path d={`M-10 ${height - 58}c40-7 80-7 120 0s80 7 120 0 80-7 120 0 60 5 60 5`} stroke="#fdfbf7" strokeOpacity={0.1} strokeWidth={1.2} fill="none" />
+        <Path d={`M-10 ${height - 36}c46-8 92-8 138 0s92 8 138 0 92-8 138 0`} stroke="#fdfbf7" strokeOpacity={0.07} strokeWidth={1.2} fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Lueur du soleil bas posée sur la carte (aube à l'est, crépuscule à l'ouest-sud-ouest, côté océan) : statique, sans toucher. */
+export function SunGlow({ east }: { east: boolean }) {
+  const id = 'glow' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <RadialGradient id={id} cx={east ? '108%' : '-8%'} cy="66%" r="90%">
+          <Stop offset="0" stopColor="#f3a06c" stopOpacity={0.42} />
+          <Stop offset="0.35" stopColor="#c47486" stopOpacity={0.16} />
+          <Stop offset="1" stopColor="#5a5a94" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+/** Pictogramme de bouée (V2) : coque, bande, mât, feu, ligne d'eau. Or = mesure réelle ; `off` : contour gris. */
+export function BuoyGlyph({ size = 20, off }: { size?: number; off?: boolean }) {
+  const g = off ? '#a9b4b9' : OG.gold;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3v5.6" stroke={g} strokeWidth={1.7} strokeLinecap="round" />
+      <Circle cx={12} cy={3.1} r={1.8} fill={off ? 'none' : OG.goldLight} stroke={off ? g : 'none'} strokeWidth={1.2} />
+      <Path d="M5.3 15.4C6.7 11.3 9.2 9 12 9s5.3 2.3 6.7 6.4z" fill={off ? 'none' : g} stroke={off ? g : 'none'} strokeWidth={1.4} />
+      {!off && <Path d="M7.4 12.6h9.2" stroke={OG.goldInk} strokeWidth={1.4} />}
+      {!off && <Path d="M5.6 15.4h12.8l-1.3 2.3H6.9z" fill={OG.goldDeep} />}
+      {size >= 16 && <Path d="M2.6 20.6c1.6-1.1 3.2-1.1 4.8 0s3.2 1.1 4.8 0 3.2-1.1 4.8 0 3.2 1.1 4.8 0" stroke={g} strokeWidth={1.2} fill="none" strokeLinecap="round" opacity={0.65} />}
+    </Svg>
+  );
+}
+
+/** Pastille du pictogramme : fond abyssal, halo doré STATIQUE en direct, sans halo si récente, estompée si ancienne,
+ *  contour gris si indisponible. Aucune animation (utilisable dans un repère de carte, revue de René). */
+export function BuoyBadge({ size = 32, f }: { size?: number; f: Fresh }) {
+  return (
+    <View style={[st.badge, { width: size, height: size, borderRadius: size / 2 }, f === 'live' && st.badgeLive, f === 'old' && { opacity: 0.55 }, f === 'off' && st.badgeOff]}>
+      <BuoyGlyph size={Math.round(size * 0.62)} off={f === 'off'} />
     </View>
   );
 }
@@ -132,5 +193,7 @@ export function Band({ colors, height, phase }: { colors: readonly [string, stri
 const st = StyleSheet.create({
   ring: { position: 'absolute', borderWidth: 1.2, borderColor: 'rgba(201,154,53,0.6)' },
   halo: { position: 'absolute', backgroundColor: 'rgba(242,198,107,0.32)' },
-  sun: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,244,207,0.12)' },
+  badge: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#103049', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)' },
+  badgeLive: { borderWidth: 1, borderColor: 'rgba(242,198,107,0.75)', shadowColor: OG.gold, shadowOpacity: 0.6, shadowRadius: 7, shadowOffset: { width: 0, height: 0 } },
+  badgeOff: { backgroundColor: 'transparent', borderColor: '#a9b4b9', borderWidth: 1 },
 });

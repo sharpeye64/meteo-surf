@@ -7,12 +7,14 @@ import { useReloaded } from './useReloaded';
 import { tMs } from './time';
 import Info from './Info';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ABYSS_GRADIENT, OG, SHADOW } from './ocean';
+import { ABYSS_GRADIENT, BuoyBadge, OG, SHADOW } from './ocean';
 import { Blink } from './Live';
 import { useMinute } from './store';
 import { useBarSpace } from './TabBar';
 import { C, F, themed } from './theme';
 
+/** Bouée du large : Gascogne (« large ») et les bouées Copernicus dites « au large » (Donostia, Bilbao-Vizcaya…). */
+const offsh = (b: Buoy) => !!b.large || /^au large/.test(b.sub ?? '');
 const ZONES = ['Bretagne', 'Golfe de Gascogne', 'Espagne', 'Portugal'];
 /** Grande zone de côte d'une bouée, d'après sa position. */
 const zone = (b: Buoy) => (b.lat < 42 ? 'Portugal' : b.lat < 44.5 && b.lon < -1.8 ? 'Espagne' : b.lat > 47 ? 'Bretagne' : 'Golfe de Gascogne');
@@ -24,9 +26,35 @@ const alongSpain = (a: Buoy, b: Buoy) => {
 
 /** Feu de fraîcheur, selon la cadence de la station (règle commune avec le site, src/rules.ts) : vert qui clignote (en direct),
  *  sable (récente), gris (ancienne ou muette). */
-function Lamp({ b, i = 0 }: { b: Buoy; i?: number }) {
-  const f = freshOf(b);
-  return f === 'live' ? <Blink size={9} delay={(i % 3) * 450} /> : <View style={[st.lamp, { backgroundColor: f === 'recent' ? C.sandB : C.lampOld }]} />;
+function Lamp({ b }: { b: Buoy; i?: number }) {
+  return <BuoyBadge size={30} f={freshOf(b)} />;   // V2 : même pictogramme que sur la carte (halo statique en direct)
+}
+
+/** Historique des 24 dernières heures (V2) : UNIQUEMENT les relevés réels de la bouée, reliés point à point ; un trou de plus
+ *  de 3 h coupe la ligne (jamais de valeur inventée). Rien si moins de deux relevés. */
+function History({ slug }: { slug: string }) {
+  const { data } = useReloaded<BuoySheet>(loadBuoy, slug);
+  const w = 300;   // repère fixe étiré à la largeur de la carte
+  const obs = (data?.obs || []).map(o => ({ t: tMs(o.t), hs: o.hs })).filter((o): o is { t: number; hs: number } => o.hs != null && Number.isFinite(o.t));
+  const end = obs.length ? obs[obs.length - 1].t : 0, pts = obs.filter(o => o.t >= end - 24 * 36e5);
+  if (pts.length < 2) return null;
+  const lo = Math.min(...pts.map(o => o.hs)), hi = Math.max(...pts.map(o => o.hs)), H = 40, span = Math.max(0.5, hi - lo);
+  const x = (t: number) => ((t - (end - 24 * 36e5)) / (24 * 36e5)) * (w - 30), y = (v: number) => 4 + (1 - (v - lo) / span) * (H - 8);
+  const d = pts.map((o, i) => `${i && o.t - pts[i - 1].t <= 3 * 36e5 ? 'L' : 'M'}${x(o.t).toFixed(1)},${y(o.hs).toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
+  return (
+    <View style={{ marginTop: 8 }} accessibilityLabel={`Relevés des 24 dernières heures : de ${fr(lo)} à ${fr(hi)} mètre`}>
+      {(
+        <Svg width="100%" height={H} viewBox={`0 0 ${w} ${H}`} preserveAspectRatio="none">
+          <Path d={d} stroke={OG.gold} strokeWidth={1.8} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          <Circle cx={x(last.t)} cy={y(last.hs)} r={3} fill={OG.gold} stroke={OG.abyss} strokeWidth={1.5} />
+          <SvgText x={w - 26} y={y(hi) + 4} fontSize={9} fontFamily={F.tB} fill={OG.onAbyss3}>{fr(hi)}</SvgText>
+          <SvgText x={w - 26} y={y(lo) + 4} fontSize={9} fontFamily={F.tB} fill={OG.onAbyss3}>{fr(lo)}</SvgText>
+        </Svg>
+      )}
+      <Text style={st.histT}>24 h de relevés réels</Text>
+    </View>
+  );
 }
 
 /** Une ligne de bouée dans une carte groupée. Fraîcheur visible d'un coup d'œil (P2 du porteur) : en direct = feu vert et
@@ -38,7 +66,7 @@ function BuoyLine({ b, i, note, first, onOpen }: { b: Buoy; i: number; note?: st
       <Lamp b={b} i={i} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={st.name} numberOfLines={1}>{b.name}</Text>
-        <Text style={st.sub} numberOfLines={1}>{note ? `${note} · ` : ''}<Text style={[f === 'live' && st.subLive, stale && st.subOld]}>{b.silent ? `pas de mesure depuis ${dayTxt(b.time)}` : f === 'live' ? `en direct · ${ageTxt(b.time)}` : ageTxt(b.time)}</Text></Text>
+        <Text style={st.sub} numberOfLines={1}><Text style={[f === 'live' && st.subLive, stale && st.subOld]}>{b.silent ? `pas de mesure depuis ${dayTxt(b.time)}` : f === 'live' ? `en direct · ${ageTxt(b.time)}` : ageTxt(b.time)}</Text>{note ? ` · ${note}` : ''}</Text>
       </View>
       {perTxt(b) ? <Text style={[st.metaT, stale && { color: C.ink3 }]}>{perTxt(b)}</Text> : null}
       <View style={[st.val, stale && st.valOld, b.silent && { opacity: 0.45 }]} accessibilityLabel={`${fr(b.hs)} mètre, ${f === 'live' ? 'en direct' : f === 'recent' ? 'mesure récente' : 'mesure ancienne'}`}>
@@ -88,7 +116,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
           <Pressable onPress={() => onOpen(M.b)} style={({ pressed }) => [st.hero, pressed && { opacity: 0.9 }]}>
             <View style={st.heroTop}>
               <Lamp b={M.b} />
-              <Text style={st.heroK} numberOfLines={1}>{M.isRef ? 'RÉFÉRENCE' : 'ALTERNATIVE'} · {M.b.large ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
+              <Text style={st.heroK} numberOfLines={1}>{M.isRef ? 'RÉFÉRENCE' : 'ALTERNATIVE'} · {offsh(M.b) ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
             </View>
             <View style={st.heroRow}>
               <Text style={st.heroH}>{fr(M.b.hs)}<Text style={st.heroU}> m</Text></Text>
@@ -97,11 +125,12 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
                 {M.b.dir != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Arrow dir={M.b.dir} size={13} color={OG.gold} /><Text style={st.heroS}>{sector(M.b.dir)}</Text></View>}
               </View>
             </View>
+            <History slug={M.b.slug} />
             <Text style={[st.heroFoot, ['old', 'off'].includes(freshOf(M.b)) && { color: '#ffb38a' }]}>{ageTxt(M.b.time)}{M.b.sst != null ? ` · eau ${fr(M.b.sst, 0)} °C` : ''}  ›</Text>
           </Pressable>
           {!!mine!.others.length && (
             <View style={st.group}>
-              {mine!.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${x.b.id === M.alt?.b.id ? (freshOf(x.b) === 'live' ? 'en direct aussi' : 'plus récente') : !M.isRef && x.b.id === M.ref.b.id ? 'référence indisponible' : x.b.large ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
+              {mine!.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${x.b.id === M.alt?.b.id ? (freshOf(x.b) === 'live' ? 'en direct aussi' : 'plus récente') : !M.isRef && x.b.id === M.ref.b.id ? 'référence indisponible' : offsh(x.b) ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
             </View>
           )}
         </View>
@@ -114,7 +143,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
           </View>
           {!!mine?.others.length && (
             <View style={st.group}>
-              {mine.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${x.b.large ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
+              {mine.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${offsh(x.b) ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
             </View>
           )}
         </View>
@@ -263,6 +292,7 @@ function Chart({ d }: { d: BuoySheet }) {
 }
 
 const st = themed(() => StyleSheet.create({
+  histT: { fontFamily: F.tB, fontSize: 10.5, color: OG.onAbyss3, marginTop: 2 },
   off: { fontFamily: F.tB, fontSize: 12, color: C.coral, marginHorizontal: 20, marginTop: 8 },   // même style que « hors connexion » de l'accueil
   lbl: { fontFamily: F.tX, fontSize: 11.5, letterSpacing: 1.3, textTransform: 'uppercase', color: C.gold, marginHorizontal: 20, marginTop: 14, marginBottom: 10 },
   hero: { marginHorizontal: 16, borderRadius: 26, padding: 18, backgroundColor: OG.abyss, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(242,198,107,0.45)', ...SHADOW.deep, shadowOpacity: 0.2 },

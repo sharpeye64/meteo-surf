@@ -443,3 +443,33 @@ Six écrans iPhone 15 Pro sur données réelles du 29/11 (prévision de 17 h, bo
 
 ### Tests
 `tsc` ; `regles_app` (dont le cas réel du VVF, les références et alternatives, le jour solaire) ; `regles_site` ; `test_regles` (robot) ; `heures_app`, `heures_site` ; `test_offline` (pipeline complet). Site vérifié dans l'aperçu local avec le cas du VVF rejoué (« En direct aussi : Pasaia (côte)… »).
+
+
+## 16. Ocean Glass V2 implémentée dans Expo Go (29/11/2026)
+
+Aperçus validés par le porteur, avec ces ajustements : garder l'ambition du crépuscule, la priorité visuelle des bouées et leur distinction avec les prévisions ; ne pas réduire les commandes ; fiche spot avec une mesure réelle plus compacte ; historique des bouées seulement s'il repose sur des relevés réels ; Anglet référence permanente d'Anglet et de Biarritz (déjà vrai depuis §15).
+
+### Ce qui change
+- **Design system** (`src/ocean.tsx`) :
+  - `BuoyGlyph` (pictogramme de bouée) et `BuoyBadge` : halo doré **statique** en direct, sans halo si récente, estompée si ancienne, contour gris si indisponible ; aucune animation, utilisable dans un repère de carte ;
+  - `Band` : lumière organique (horizon, lueur basse, reflets statiques au couchant, lignes de houle) à la place du grand cercle ;
+  - `SunGlow` : lueur du soleil bas sur la carte, à l'ouest-sud-ouest au crépuscule, à l'est à l'aube.
+- **Carte** (`src/MapScreen.tsx`) :
+  - bouées en pictogramme, étiquette « signature » (nom, hauteur · période) quand la place le permet, sinon pictogramme seul ;
+  - **priorité anticollision** : l'étiquette d'une bouée passe avant les spots et les favoris (vue « loin » inchangée : les régions gardent la priorité pour rester lisibles) ;
+  - un repère sous la recherche ou sous les commandes du bas est **masqué** (avant : il restait derrière le verre) ;
+  - les petits regroupements gardent le **nom de la région** (avant : seulement la fourchette) ;
+  - commandes inchangées : recherche et bouton de 48 pt, sélecteur et localisation de 44 pt (pas de réduction, demande du porteur).
+- **Barre d'onglets** : le trait blanc au-dessus de l'onglet actif est supprimé (reflet de la bulle). Hauteur et zones de toucher inchangées.
+- **Ma côte** : courbe de houle 48 h sur échelle commune 0–3 m, dégradé sous la courbe, nuits ombrées (lever et coucher publiés), repères toutes les 6 h, flèches de vent toutes les 3 h colorées selon l'orientation, bouée de référence sur sa propre ligne avec son âge (jamais tronqué) et l'alternative dite.
+- **Fiche spot** : la mesure réelle devient **une ligne compacte** sous les conditions (bouée, hauteur · période · direction, âge) ; un toucher ouvre la fiche de la bouée. La frise reste au centre.
+- **Bouées** : pictogrammes dans la liste ; **âge affiché en premier** (c'est la note qui se coupe) ; historique des 24 dernières heures dans la carte de référence, **uniquement les relevés réels**, ligne coupée si un trou dépasse 3 h ; Donostia, Bilbao-Vizcaya, etc. dites « au large » (avant : « à la côte » par erreur).
+
+### Vérifié
+- `tsc` ; règles communes (appli, site, robot) ; heures.
+- Aperçu web au format iPhone sur les données de production : Ma côte (3 favoris), fiche Le VVF, Bouées. Deux défauts trouvés et corrigés pendant la vérification : courbes vides (mesure de largeur absente sur le web, remplacée par un repère fixe étiré) et nuits plus claires que le jour en mode sombre.
+- **Non vérifiable hors iPhone** : la carte (repères, priorité, masquage, lueur), la fluidité, le défilement des panneaux, l'ouverture du clavier dans la recherche, VoiceOver.
+- `expo lint` n'était pas configuré dans le projet : son installation automatique modifiait `package.json` ; changement annulé, pas de nouvelle dépendance.
+
+### MapLibre
+Étude de faisabilité (sans migration) : [etude-maplibre.md](etude-maplibre.md).
