@@ -84,7 +84,9 @@ export function Beacon({ size = 13, live, rings = 1, dim }: { size?: number; liv
   }, [pulse, v]);
   const box = size * 4;
   return (
-    <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center', opacity: dim ? 0.55 : 1 }} pointerEvents="none">
+    // PAS de pointerEvents="none" ici : sur la carte, le repère reçoit le toucher par son contenu (bogue du 29/11 :
+    // toucher une bouée ne faisait rien). Dans une carte ou une ligne, le toucher remonte au Pressable parent.
+    <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center', opacity: dim ? 0.55 : 1 }}>
       {rings >= 2 && <View style={[st.ring, { width: size * 3.6, height: size * 3.6, borderRadius: size * 1.8, opacity: 0.35 }]} />}
       {rings >= 1 && <View style={[st.ring, { width: size * 2.3, height: size * 2.3, borderRadius: size * 1.15 }]} />}
       {pulse && <Animated.View style={[st.ring, { width: size * 2.3, height: size * 2.3, borderRadius: size * 1.15, borderWidth: 2,

@@ -122,6 +122,20 @@ export default function MapScreen() {
     if (id.startsWith('b:')) { const b = index.buoys.find(x => x.id === id.slice(2)); if (b) router.push({ pathname: '/bouee/[slug]', params: { slug: b.slug } }); }
     else if (id.startsWith('s:')) router.push({ pathname: '/spot/[slug]', params: { slug: id.slice(2) } });
   }, [index]);
+  // Filet de secours : un toucher sur la carte ouvre le repère le plus proche du doigt (balise de bouée à 30 px, spot à
+  // 24 px), si le repère lui-même n'a pas reçu le toucher. L'anti-doublon d'open() évite une double ouverture.
+  const tapMap = (c: { latitude: number; longitude: number }) => {
+    const pt = (lat: number, lon: number) => screenRect(lat, lon, { w: 0, h: 0 }, reg, width, height);
+    const [tx, ty] = pt(c.latitude, c.longitude);
+    let best: { id: string; d: number } | null = null;
+    const look = (id: string, lat: number, lon: number, r: number) => {
+      const [x, y] = pt(lat, lon), d = Math.hypot(x - tx, y - ty);
+      if (d < r && (!best || d < best.d)) best = { id, d };
+    };
+    index.buoys.forEach(b => { if (fresh[b.id] !== 'off') look(`b:${b.id}`, b.lat, b.lon, 30); });
+    if (level !== 'far') index.spots.forEach(s => look(`s:${s.slug}`, s.lat, s.lon, 24));
+    if (best) open((best as { id: string }).id);
+  };
   const zoomTo = useCallback((c: Cluster) => {
     Haptics.selectionAsync().catch(() => {});
     const [la0, lo0, la1, lo1] = c.bounds, d = Math.max(0.6, (la1 - la0) * 1.4, (lo1 - lo0) * 1.4);
@@ -167,7 +181,7 @@ export default function MapScreen() {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: mapDark ? '#1c2e3a' : '#aed1e2' }]} onLayout={e => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={memRegion || START} onRegionChangeComplete={onRegion} mapType={type}
         userInterfaceStyle={mapDark ? 'dark' : 'light'} showsUserLocation={!!me} showsMyLocationButton={false}
-        mapPadding={{ top: ins.top + 60, bottom: bottom + 50, left: 0, right: 0 }} onMarkerPress={e => { const id = e.nativeEvent.id; if (id && !id.startsWith('r:')) open(id); }}
+        mapPadding={{ top: ins.top + 60, bottom: bottom + 50, left: 0, right: 0 }} onMarkerPress={e => { const id = e.nativeEvent.id; if (id && !id.startsWith('r:')) open(id); }} onPress={e => tapMap(e.nativeEvent.coordinate)}
         rotateEnabled={false} pitchEnabled={false} showsPointsOfInterests={false} showsBuildings={false} showsCompass={false} toolbarEnabled={false}>
         {markers}
       </MapView>
