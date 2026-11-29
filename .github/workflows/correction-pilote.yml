@@ -37,10 +37,11 @@ jobs:
             const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: issue_number })
             if (pr.state !== 'open' || pr.head.sha !== review.commit_id || pr.draft) return
             
-            const findings = await github.paginate(github.rest.pulls.listCommentsForReview, {
-              owner, repo, pull_number: issue_number, review_id: review.id, per_page: 100
+            const findings = await github.paginate(github.rest.pulls.listReviewComments, {
+              owner, repo, pull_number: issue_number, per_page: 100
             })
             const blocking = findings.filter(c =>
+              c.pull_request_review_id === review.id && c.commit_id === pr.head.sha &&
               c.user.login === review.user.login && c.line != null && c.side === 'RIGHT' &&
               /^\s*(?:\*\*)?(?:<sub>){0,2}!\[P[01] Badge\]/i.test(c.body))
             if (!blocking.length) return
