@@ -95,6 +95,7 @@ Voir [MOBILE_APP.md](MOBILE_APP.md). Elle lit `https://houlalah.fr/data/app/` (`
 |---|---|---|
 | **Production** | branche `main` → GitHub Pages → houlalah.fr | tout push sur `main` déclenche le robot et le déploiement. **Jamais sans le « Oui, publie » du porteur** |
 | **Test** | une branche locale par chantier (ex. `seo-corrections`), aperçu local `http://localhost:8000` | serveur « site » de `.claude/launch.json`, ou `cd web && python -m http.server 8000` |
+| **Aperçu de PR web** | archive `houlalah-preview-pr-…` dans GitHub Actions | le workflow `Aperçu web de la PR` génère une copie du commit avec les prévisions publiques de houlalah.fr. Extraire l’archive et servir son contenu avec `python -m http.server 8000`. Les prévisions sont un instantané de la génération de l’archive. |
 | **Données de test** | `python -m tests.test_offline` | écrit dans un **dossier temporaire** (jamais dans `web/`) ; tout porte une marque de test refusée par `tools/check_site.py` |
 | **Application** | Expo Go sur iPhone : `& .\app\tester-sur-telephone.ps1` ; aperçu web : configuration `appli-web` (port 8081) | |
 

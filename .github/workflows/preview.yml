@@ -1,0 +1,43 @@
+name: Aperçu web de la PR
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      METEO_OUT_DIR: _site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Préparer l’aperçu avec les prévisions publiques
+        run: |
+          cp -R web "$METEO_OUT_DIR"
+          mkdir -p "$METEO_OUT_DIR/data"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            https://houlalah.fr/data/forecast.json \
+            --output "$METEO_OUT_DIR/data/forecast.json"
+          python -m tools.build_preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: houlalah-preview-pr-${{ github.event.pull_request.number }}
+          path: _site/
+          if-no-files-found: error
+          retention-days: 7
