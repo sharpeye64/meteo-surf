@@ -143,7 +143,8 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
   const L = d?.latest, live = !!(d && L && freshOf({ id: d.id, lim: d.lim, time: L.time, silent: d.silent }) === 'live');
 
   return (
-    // Structure de panneau natif (comme src/SpotSheet.tsx, Panel) : une seule liste, premier enfant, barre collante et opaque.
+    // Structure de panneau natif (comme src/SpotSheet.tsx, Panel) : une seule liste, racine de l'écran, barre collante et
+    // opaque ; enfants directs simples (pas de fragment) pour que l'en-tête collant et le panneau iOS les voient tels quels.
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} stickyHeaderIndices={[0]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
       contentContainerStyle={{ paddingBottom: pad + 10 }}>
       <View style={st.bar}>
@@ -155,7 +156,7 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
           {err ? <Text style={st.sub}>Relevés indisponibles. Vérifie la connexion.</Text> : <ActivityIndicator color={C.ink} />}
         </View>
       ) : (
-        <>
+        <View>
           {offline && <Text style={st.off}>hors connexion · dernière version reçue</Text>}
           <View style={[st.card, st.measure]}>
             <LinearGradient pointerEvents="none" colors={ABYSS_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
@@ -216,7 +217,7 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
               </View>
             </View>
           )}
-        </>
+        </View>
       )}
     </ScrollView>
   );
