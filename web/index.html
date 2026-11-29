@@ -4389,7 +4389,7 @@ function relUpdate_v1(h,ag){
 /* Bouées abritées : elles ne valent que pour les spots listés (même règle que pipeline/config.py : BUOY_ONLY). */
 const BUOY_ONLY={'Saint-Jean-de-Luz':['Sainte Barbe']};
 function nearestCoast(s){
-  const c=(state.coast||[]).filter(b=>b.latest&&b.latest.hs!=null&&(!BUOY_ONLY[b.name]||BUOY_ONLY[b.name].includes(s.name))); if(!c.length) return null;
+  const c=(state.coast||[]).filter(b=>b.latest&&(!BUOY_ONLY[b.name]||BUOY_ONLY[b.name].includes(s.name))); if(!c.length) return null;
   /* Une bouée côtière à plus de 130 km n'a plus de lien avec le spot : on ne la propose pas. */
   const best=c.map(b=>({b,km:hav(s,b)})).sort((x,y)=>x.km-y.km)[0];
   return best.km>130?null:best;
@@ -4432,14 +4432,14 @@ function whyText(view,T){
 }
 function buoyChoices(s){
   const out=[], g=state.gascogne;
-  if(g&&g.latest&&g.latest.hs!=null&&hav(s,g)<450) out.push({key:'gascogne',name:'Gascogne',sub:`au large, à ${Math.round(hav(s,g))} km du spot`,kind:'large',L:g.latest,obs:g.obs||[],model:g.model||[],km:hav(s,g),Tm:g.period_used||null});
-  (state.offshore||[]).forEach(o=>{ if(o.latest&&o.latest.hs!=null){ const km=hav(s,o);
+  if(g&&g.latest&&hav(s,g)<450) out.push({key:'gascogne',name:'Gascogne',sub:`au large, à ${Math.round(hav(s,g))} km du spot`,kind:'large',L:g.latest,obs:g.obs||[],model:g.model||[],km:hav(s,g),Tm:g.period_used||null});
+  (state.offshore||[]).forEach(o=>{ if(o.latest){   /* sans hauteur : proposée mais inutilisable (pvUsable), la référence ne change pas */ const km=hav(s,o);
     if(o.id==='donostia'&&km>80) return;
     if(km>300||(/côte/.test(o.sub||'')&&km>130)) return;
     out.push({key:o.id,name:o.name,sub:`${o.sub}, à ${Math.round(km)} km du spot`,kind:'large',L:o.latest,obs:o.obs||[],model:o.model||[],km,Tm:null,silent:!!o.silent}); } });
   const coastEntry=(b,km)=>({key:b.id,name:b.name,sub:`à ${Math.round(km)} km du spot`,kind:'coast',L:b.latest,obs:b.obs||[],model:null,km,Tm:null,silent:!!b.silent});
   const c=nearestCoast(s); if(c) out.push(coastEntry(c.b,c.km));
-  if(s.region==='Landes'){ const cf=(state.coast||[]).find(x=>x.name==='Cap Ferret'&&x.latest&&x.latest.hs!=null), k=cf&&hav(s,cf);   /* nord des Landes : Cap Ferret toujours proposée */
+  if(s.region==='Landes'){ const cf=(state.coast||[]).find(x=>x.name==='Cap Ferret'&&x.latest), k=cf&&hav(s,cf);   /* nord des Landes : Cap Ferret toujours proposée */
     if(cf&&k<=LANDES_CF_KM&&!out.some(o=>o.key===cf.id)) out.push(coastEntry(cf,k)); }
   out.forEach(o=>{ o.pref=prefRank(s,o); });
   out.sort((x,y)=>x.km-y.km);
@@ -5399,7 +5399,7 @@ const pvLim=key=>/^0\d{4}$/.test(String(key||''))?1:2;
 /* bouée signalée muette par le robot (issue #4) : reconnue par son identifiant partout (choix, panneau, carte, survol) */
 const pvSilent=key=>key!=null&&[...(state.coast||[]),...(state.offshore||[])].some(b=>String(b.id)===String(key)&&b.silent);
 /* bouée utilisable pour un choix automatique : ni muette, ni heure illisible, ni datée de plus de 15 min dans le futur */
-const pvUsable=o=>!o.silent&&!pvSilent(o.key)&&Number.isFinite(o.ageH)&&o.ageH>=-0.25;
+const pvUsable=o=>!!(o.L&&o.L.hs!=null)&&!o.silent&&!pvSilent(o.key)&&Number.isFinite(o.ageH)&&o.ageH>=-0.25;
 function pvFresh(ageH,t,key){
   /* règle commune site / appli / robot (issue #4) : tolérance d'horloge de 15 min ; au-delà, heure incohérente = indisponible */
   if(!Number.isFinite(ageH)) return {c:'off',t:'heure inconnue'};

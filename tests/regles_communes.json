@@ -632,7 +632,7 @@
    ]
   },
   {
-   "case": "Lacanau : Cap Ferret sans hauteur → exclue",
+   "case": "Lacanau : Cap Ferret sans hauteur → reste la référence, Gascogne affichée en alternative",
    "spot": {
     "name": "Lacanau",
     "region": "Gironde",
@@ -646,7 +646,8 @@
     },
     "gascogne": 0.5
    },
-   "want": "gascogne"
+   "want": "gascogne",
+   "ref": "03302"
   },
   {
    "case": "aucune bouée",
@@ -836,6 +837,26 @@
     }
    },
    "want": "gascogne"
+  },
+  {
+   "case": "Le VVF : Anglet sans hauteur, Donostia en direct → Anglet reste la référence, Donostia en alternative affichée",
+   "spot": {
+    "name": "Le VVF",
+    "region": "Pays Basque",
+    "lat": 43.5194,
+    "lon": -1.5372
+   },
+   "ages": {
+    "06402": {
+     "age": 0.3,
+     "hs": null
+    },
+    "donostia": 0.5,
+    "pasaia": 2.7
+   },
+   "want": "donostia",
+   "ref": "06402",
+   "alt": "donostia"
   }
  ],
  "sector": [

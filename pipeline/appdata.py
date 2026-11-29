@@ -48,14 +48,15 @@ def _buoys(payload):
     from .bouees import station
     out = []
     g = payload.get("gascogne")
-    if g and (g.get("latest") or {}).get("hs") is not None:
+    # une mesure sans hauteur garde la bouée (heure connue) : l'appli la dit indisponible sans changer la référence du spot
+    if g and (g.get("latest") or {}).get("time"):
         out.append({"id": "gascogne", "name": "Gascogne", "sub": "au large, Météo-France 62001", "lat": g["lat"], "lon": g["lon"], "tz": g.get("tz"),
                     "large": True, "kind": "gascogne", "lim": station({"id": "gascogne"})["lim"],
                     **{k: g["latest"].get(k) for k in ("time", "hs", "tp", "tm", "dir", "sst")}})
     for kind in ("coast", "offshore"):
         for b in payload.get(kind) or []:
             L = b.get("latest") or {}
-            if L.get("hs") is None:
+            if not L.get("time"):
                 continue
             out.append({"id": b["id"], "name": b["name"], "sub": b.get("sub") or "sur la côte", "lat": float(b["lat"]), "lon": float(b["lon"]), "tz": b.get("tz"),
                         "kind": kind, "lim": station(b)["lim"],

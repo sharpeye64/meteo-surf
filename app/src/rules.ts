@@ -22,7 +22,7 @@ export function freshState(ageH: number, lim: number, silent = false): Fresh {
   return a < lim ? 'live' : a < 3 * lim ? 'recent' : a < 48 ? 'old' : 'off';
 }
 /** Mesure utilisable pour un choix automatique : ni muette, ni heure illisible, ni datée de plus de 15 min dans le futur. */
-export const usable = (b: { ageH: number; silent?: boolean }) => !b.silent && Number.isFinite(b.ageH) && b.ageH >= -CLOCK_SKEW_H;
+export const usable = (b: { ageH: number; silent?: boolean; hs?: number | null }) => b.hs !== null && !b.silent && Number.isFinite(b.ageH) && b.ageH >= -CLOCK_SKEW_H;
 /** « le 18/11 » : date (locale du lieu, telle qu'écrite) d'une mesure ancienne. */
 export const dayTxt = (t: string) => `le ${t.slice(8, 10)}/${t.slice(5, 7)}`;
 /** Âge d'une mesure en mots, comme le site : « à l'instant » sous 12 min, les minutes sous 1 h, les heures sous 48 h, puis la date.
@@ -80,7 +80,9 @@ export function prefRank(s: RSpot, c: { b: RBuoy; km: number }) {
 
 /** Bouées proposées pour un spot, de la plus proche à la plus lointaine (site : buoyChoices). */
 export function candidates<B extends RBuoy>(s: RSpot, buoys: B[]): Cand<B>[] {
-  const ok = buoys.filter(b => b.hs !== null);
+  // une mesure sans hauteur ne retire PAS la bouée : sinon la référence changeait en silence (Anglet transmet parfois sans
+  // hauteur) ; elle est seulement inutilisable (usable), donc remplacée par une alternative dite
+  const ok = buoys;
   const out: Cand<B>[] = [];
   for (const b of ok.filter(x => x.kind === 'gascogne')) { const k = hav(s, b); if (k < 450) out.push({ b, km: k, pref: null }); }
   for (const b of ok.filter(x => x.kind === 'offshore')) {
@@ -122,9 +124,8 @@ export function pickRef<B extends RBuoy & { silent?: boolean }>(list: Cand<B>[])
   return list.filter(o => o.b.silent && Number.isFinite(o.b.ageH) && o.b.ageH >= -CLOCK_SKEW_H).sort((x, y) => x.b.ageH - y.b.ageH)[0] || null;
 }
 
-/** Bouée de référence PERMANENTE (V2, 29/11/2026) : géographique et océanographique, jamais selon la fraîcheur.
- *  Landes (D9) : Cap Ferret au nord, Gascogne au sud ; ailleurs la plus proche des bouées proposées.
- *  shortcut: une bouée sans hauteur (hs null) n'est pas proposée, donc ne peut pas être la référence ; à revoir si ça arrive souvent. */
+/** Bouée de référence PERMANENTE (V2, 29/11/2026) : géographique et océanographique, jamais selon la fraîcheur ni selon la
+ *  présence d'une hauteur. Landes (D9) : Cap Ferret au nord, Gascogne au sud ; ailleurs la plus proche des bouées proposées. */
 export function refOf<B extends RBuoy>(list: Cand<B>[]): Cand<B> | null {
   return list.filter(o => o.pref != null).sort((x, y) => x.pref! - y.pref!)[0] || list[0] || null;
 }

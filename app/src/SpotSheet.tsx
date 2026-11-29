@@ -21,7 +21,7 @@ import { useData, useDataAge, useMinute } from './store';
 import { C, F, periodCell, sizeCell, themed, windCell } from './theme';
 import { hhIn, partsIn, placeTz, tMs } from './time';
 import { useReloaded } from './useReloaded';
-import { agoWords, dayWord } from './series';
+import { agoWords, dayWord, modelExtremes } from './series';
 
 const J = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
 const JOUR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -98,7 +98,10 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
   const rise = sunI >= 0 ? tMs(sheet.sun!.sunrise[sunI]) : NaN, set = sunI >= 0 ? tMs(sheet.sun!.sunset[sunI]) : NaN;
   const night = (i: number) => Number.isFinite(rise) && (t0 + (i + 1) * 36e5 <= rise || t0 + i * 36e5 >= set);
   const wc = windCat(sheet.wind[sel], sheet.wdir[sel], sheet.ori);
-  const nextTide = (sheet.tide?.extremes || []).find(e => tMs(e.t) >= t0 + sel * 36e5);
+  // marées : celles du port de référence ; sans port, estimées sur la courbe du modèle (« ≈ », sans hauteur)
+  const tides = sheet.tide ? sheet.tide.extremes.map(e => ({ ms: tMs(e.t), type: e.type, h: e.h ?? null, approx: false }))
+    : modelExtremes(t0, sheet.sea).map(e => ({ ...e, h: null as number | null, approx: true }));
+  const nextTide = tides.find(e => e.ms >= t0 + sel * 36e5);
   const ref = index ? refBuoy(index.buoys, spot) : null;
   const choose = (i: number) => { if (i === sel) return; Haptics.selectionAsync().catch(() => {}); setPick({ date: d.date, ms: t0 + i * 36e5 }); };
 
@@ -126,9 +129,9 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
           <View style={st.heroSep} />
           <View style={st.heroCol}>
             <Text style={st.heroK}>Marée</Text>
-            {nextTide && partsIn(tMs(nextTide.t), tz).date !== d.date && <Text style={st.heroDay}>{word(partsIn(tMs(nextTide.t), tz).date)?.toLowerCase() ?? JOUR[partsIn(tMs(nextTide.t), tz).wd]}</Text>}
-            <Text style={[st.heroV, st.heroTide]} numberOfLines={1} adjustsFontSizeToFit>{nextTide ? hhIn(tMs(nextTide.t), tz) : '—'}</Text>
-            <Text style={st.heroS} numberOfLines={1}>{nextTide ? `${nextTide.type === 'PM' ? 'pleine mer' : 'basse mer'}${nextTide.h != null ? ` · ${fr(nextTide.h)} m` : ''}` : 'indicative'}</Text>
+            {nextTide && partsIn(nextTide.ms, tz).date !== d.date && <Text style={st.heroDay}>{word(partsIn(nextTide.ms, tz).date)?.toLowerCase() ?? JOUR[partsIn(nextTide.ms, tz).wd]}</Text>}
+            <Text style={[st.heroV, st.heroTide]} numberOfLines={1} adjustsFontSizeToFit>{nextTide ? `${nextTide.approx ? '≈ ' : ''}${hhIn(nextTide.ms, tz)}` : '—'}</Text>
+            <Text style={st.heroS} numberOfLines={1}>{nextTide ? `${nextTide.type === 'PM' ? 'pleine mer' : 'basse mer'}${nextTide.h != null ? ` · ${fr(nextTide.h)} m` : nextTide.approx ? ' · modèle' : ''}` : 'indicative'}</Text>
           </View>
         </View>
         {ref ? <RefBuoy r={ref} /> : <Text style={st.noBuoy}>Aucune bouée n’a de mesure exploitable autour de ce spot pour le moment.</Text>}
@@ -185,7 +188,7 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
                   );
                 })}
               </View>
-              <TideRow sheet={sheet} hrs={cols} sel={sel} t0={t0} tz={tz} />
+              <TideRow sheet={sheet} tides={tides} hrs={cols} sel={sel} t0={t0} tz={tz} />
             </View>
           </ScrollView>
         </View>
@@ -258,7 +261,7 @@ function RefBuoy({ r }: { r: NonNullable<ReturnType<typeof refBuoy>> }) {
 }
 
 /** Courbe de marée alignée sur les colonnes, PM et BM posées à leur heure exacte (heure du lieu). */
-function TideRow({ sheet, hrs, sel, t0, tz }: { sheet: Sheet; hrs: number[]; sel: number; t0: number; tz: string }) {
+function TideRow({ sheet, tides, hrs, sel, t0, tz }: { sheet: Sheet; tides: { ms: number; type: string; h: number | null; approx: boolean }[]; hrs: number[]; sel: number; t0: number; tz: string }) {
   const W = hrs.length * (COL + GAP) - GAP, a = hrs[0], b = hrs[hrs.length - 1];
   const x = (f: number) => (f - a) * (COL + GAP) + COL / 2;
   const val = (f: number) => { const i = Math.floor(f), u = f - i, p = sheet.sea[i], q = sheet.sea[i + 1]; return p == null ? null : q == null ? p : p + (q - p) * u; };
@@ -268,18 +271,18 @@ function TideRow({ sheet, hrs, sel, t0, tz }: { sheet: Sheet; hrs: number[]; sel
   const vs = pts.map(p => p[1]), mn = Math.min(...vs), mx = Math.max(...vs);
   const y = (v: number) => 10 + (1 - (v - mn) / Math.max(0.01, mx - mn)) * (TIDE_H - 22);
   const dd = pts.map(([f, v], k) => `${k ? 'L' : 'M'}${x(f).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const ext = (sheet.tide?.extremes || []).map(e => ({ ...e, f: (tMs(e.t) - t0) / 36e5 })).filter(e => e.f >= a - 0.5 && e.f <= b + 0.5);
+  const ext = tides.map(e => ({ ...e, f: (e.ms - t0) / 36e5 })).filter(e => e.f >= a - 0.5 && e.f <= b + 0.5);
   return (
     <Svg width={W} height={TIDE_H} style={{ marginTop: 4 }}>
       <Path d={`${dd} L${x(pts[pts.length - 1][0]).toFixed(1)},${TIDE_H} L${x(pts[0][0]).toFixed(1)},${TIDE_H} Z`} fill={C.tideFill} />
       <Path d={dd} stroke={C.ink} strokeWidth={1.4} fill="none" />
       <Line x1={x(sel)} y1={0} x2={x(sel)} y2={TIDE_H} stroke={C.ink} strokeWidth={1} strokeDasharray="2 3" />
       {ext.map(e => {
-        const cy = y(val(e.f) ?? e.h), pm = e.type === 'PM', tx = Math.min(W - 28, Math.max(28, x(e.f)));
+        const cy = y(val(e.f) ?? e.h ?? mn), pm = e.type === 'PM', tx = Math.min(W - 28, Math.max(28, x(e.f)));
         return (
-          <G key={e.t}>
+          <G key={e.ms}>
             <Circle cx={x(e.f)} cy={cy} r={3.2} fill={C.ink} />
-            <SvgText x={tx} y={pm ? cy + 15 : cy - 7} fontSize={10.5} fontFamily={F.tX} fill={C.ink} textAnchor="middle">{`${e.type} ${hhIn(tMs(e.t), tz).replace(' h ', 'h').replace(' h', 'h')}`}</SvgText>
+            <SvgText x={tx} y={pm ? cy + 15 : cy - 7} fontSize={10.5} fontFamily={F.tX} fill={C.ink} textAnchor="middle">{`${e.approx ? '≈ ' : ''}${e.type} ${hhIn(e.ms, tz).replace(' h ', 'h').replace(' h', 'h')}`}</SvgText>
           </G>
         );
       })}

@@ -12,7 +12,7 @@ export const DATA_URL = (process.env.EXPO_PUBLIC_DATA_URL || 'https://houlalah.f
 
 export type Now = { t: string | null; hs: number | null; tp: number | null; dir: number | null; wind: number | null; wdir: number | null };
 export type SpotLite = { name: string; slug: string; region: string; commune?: string; tz?: string | null; ref?: string | null; lat: number; lon: number; pt?: [number, number]; ori?: number; now: Now };
-export type Buoy = { id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; large?: boolean; silent?: boolean; kind?: 'gascogne' | 'coast' | 'offshore'; lim?: number; time: string; hs: number; tp?: number | null; tm?: number | null; dir?: number | null; sst?: number | null };
+export type Buoy = { id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; large?: boolean; silent?: boolean; kind?: 'gascogne' | 'coast' | 'offshore'; lim?: number; time: string; hs: number | null; tp?: number | null; tm?: number | null; dir?: number | null; sst?: number | null };
 /** Période d'une bouée : la période pic si elle est mesurée, sinon la période MOYENNE (Gascogne, Météo-France), dite comme telle. */
 export const perTxt = (b: { tp?: number | null; tm?: number | null }) => (b.tp ? `${Math.round(b.tp)} s` : b.tm ? `${Math.round(b.tm)} s moy.` : '');
 export type Index = { v: number; generated: string; spots: SpotLite[]; buoys: Buoy[] };
@@ -86,7 +86,7 @@ export const buoyKind = (b: { id: string; kind?: Buoy['kind'] }): NonNullable<Bu
   b.kind || (b.id === 'gascogne' ? 'gascogne' : /^0\d{4}$/.test(b.id) ? 'coast' : 'offshore');
 /** Fraîcheur d'une mesure, selon la cadence de SA station (règle commune avec le site et le robot : src/rules.ts).
  *  L'âge est recalculé à chaque affichage, y compris sur des données en cache hors connexion. */
-export const freshOf = (b: { id: string; lim?: number | null; time: string; silent?: boolean }): Fresh => freshState(ageH(b.time), liveLim(b), !!b.silent);
+export const freshOf = (b: { id: string; lim?: number | null; time: string; silent?: boolean; hs?: number | null }): Fresh => freshState(ageH(b.time), liveLim(b), !!b.silent || b.hs === null);   // sans hauteur : indisponible
 export const isLive = (b: { id: string; lim?: number | null; time: string; silent?: boolean }) => freshOf(b) === 'live';
 
 /** Bouée de référence d'un spot : MÊME règle que le site (src/rules.ts : candidates + pickRefAlt ; web/index.html : buoyChoices +

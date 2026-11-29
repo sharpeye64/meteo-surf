@@ -39,8 +39,9 @@ const COMPACT: Record<Mode, { w: number; h: number }> = { houle: { w: 108, h: 32
 const DETAIL = { w: 132, h: 48 };
 // bouée V2 : pastille du pictogramme (34 px) ; étiquette « signature » (nom, hauteur · période) à sa droite
 const BADGE = 34, BUOY_W = 150, BUOY_PAD = 3;
-const BUOY_DOT = { w: BADGE, h: BADGE };
-const BUOY_LAB = { w: 104, h: BADGE, dx: BADGE / 2 + 6 + 52 };
+const BUOY_DOT = { w: BADGE, h: BADGE }, BUOY_SMALL = { w: 22, h: 22 };
+const BUOY_SIG = { w: BUOY_W, h: BADGE + 2 * BUOY_PAD, dx: BUOY_W / 2 - (BUOY_PAD + BADGE / 2) };   // pictogramme + étiquette, à droite du point
+const MINI = { w: 60, h: 26 };   // pastille « valeur seule » : la prévision reste lisible quand la place manque (retour iPhone du 29/11)
 const CLUSTER = { w: 146, h: 46 }, CLUSTER_S = { w: 150, h: 30 };   // le petit regroupement garde le nom de la région (retour du porteur)
 
 export default function MapScreen() {
@@ -87,35 +88,41 @@ export default function MapScreen() {
     if (level === 'far') {
       const cl = clusters(index.spots, val);
       const items: Item[] = cl.map(c => ({ id: c.region, lat: c.lat, lon: c.lon, prio: c.n, sizes: [CLUSTER, CLUSTER_S] }));
-      index.buoys.filter(b => fresh[b.id] !== 'off').forEach(b => items.push({ id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: -1, sizes: [BUOY_DOT] }));
+      index.buoys.filter(b => fresh[b.id] !== 'off').forEach(b => items.push({ id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: -1, sizes: [BUOY_DOT, BUOY_SMALL] }));
       return { px, cl, at: place(items, px, 4) };
     }
-    const shown = index.buoys.filter(b => fresh[b.id] !== 'off');
-    const obstacles: Item[] = shown.map(b => ({ id: `o:${b.id}`, lat: b.lat, lon: b.lon, prio: 0, sizes: [BUOY_DOT] }));
-    const items: Item[] = index.spots.map(s => ({
-      id: `s:${s.slug}`, lat: s.lat, lon: s.lon, prio: (favs.includes(s.slug) ? 1000 : 0) + (val(s) ?? 0),
-      sizes: level === 'near' ? [DETAIL, COMPACT[mode]] : [COMPACT[mode]],
+    // bouées d'abord, entre elles sans chevauchement (signature, puis pictogramme, puis petit pictogramme ; en dernier recours le
+    // petit pictogramme quand même : une bouée ne disparaît jamais) ; puis les spots dans la place restante, avec une pastille
+    // « valeur seule » avant le simple point
+    const items: Item[] = index.buoys.filter(b => fresh[b.id] !== 'off').map(b => ({
+      id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: 3000 + (fresh[b.id] === 'live' ? 2 : fresh[b.id] === 'recent' ? 1 : 0), sizes: [BUOY_SIG, BUOY_DOT, BUOY_SMALL],
     }));
-    // V2 : l'étiquette d'une bouée passe AVANT les spots et les favoris (les mesures sont la signature de Houlalah)
-    shown.forEach(b => items.push({ id: `b:${b.id}`, lat: b.lat, lon: b.lon, prio: 2000, sizes: [BUOY_LAB] }));
-    return { px, cl: [] as Cluster[], at: place(items, px, 3, obstacles) };
+    index.spots.forEach(s => items.push({
+      id: `s:${s.slug}`, lat: s.lat, lon: s.lon, prio: (favs.includes(s.slug) ? 1000 : 0) + (val(s) ?? 0),
+      sizes: level === 'near' ? [DETAIL, COMPACT[mode], MINI] : [COMPACT[mode], MINI],
+    }));
+    return { px, cl: [] as Cluster[], at: place(items, px, 3) };
   }, [index, level, bucket, mode, width, favs, val, freshKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const bottom = barBottom(ins.bottom) + FLOAT_BAR_H + 8;
+  // taille réellement dessinée : spot (index dans ses tailles, -1 = point) ; bouée (0 signature, 1 pictogramme, 2 petit)
+  const spotBox = (k: number) => (k < 0 ? BUOY_SMALL : level === 'near' ? [DETAIL, COMPACT[mode], MINI][k] : [COMPACT[mode], MINI][k]);
+  const buoySize = (k: number | undefined) => (k == null || k < 0 ? 2 : k);
   const masked = useMemo(() => {
     const zones: [number, number, number, number][] = [[0, 0, width, ins.top + 6 + 48 + 8 + 28 + 4], [0, height - bottom - 44 - 6, width, height]];
     const hit = (lat: number, lon: number, b: Box) => underControls(screenRect(lat, lon, b, reg, width, height), zones);
     const out: string[] = [], { at, cl } = placed;
-    // sous les commandes : le repère est MASQUÉ (plus rien derrière le verre, retour du porteur) ; pour une bouée dont seule
-    // l'étiquette déborde, l'étiquette seule (« bl: »)
+    // sous les commandes : le repère n'est PAS monté (rien derrière le verre) ; une bouée dont seule l'étiquette déborde passe
+    // au pictogramme (« bl: »)
     if (level === 'far') cl.forEach(c => { if (hit(c.lat, c.lon, at[c.region] === 0 ? CLUSTER : CLUSTER_S)) out.push(c.region); });
-    else index.spots.forEach(s => { const k = at[`s:${s.slug}`]; if (hit(s.lat, s.lon, k < 0 ? BUOY_DOT : level === 'near' && k === 0 ? DETAIL : COMPACT[mode])) out.push(`s:${s.slug}`); });
+    else index.spots.forEach(s => { if (hit(s.lat, s.lon, spotBox(at[`s:${s.slug}`]))) out.push(`s:${s.slug}`); });
     index.buoys.forEach(b => {
-      if (hit(b.lat, b.lon, BUOY_DOT)) out.push(`b:${b.id}`);
-      else if (level !== 'far' && at[`b:${b.id}`] === 0 && hit(b.lat, b.lon, BUOY_LAB)) out.push(`bl:${b.id}`);
+      const k = buoySize(at[`b:${b.id}`]);
+      if (hit(b.lat, b.lon, k === 2 ? BUOY_SMALL : BUOY_DOT)) out.push(`b:${b.id}`);
+      else if (level !== 'far' && k === 0 && hit(b.lat, b.lon, BUOY_SIG)) out.push(`bl:${b.id}`);
     });
     return out.sort().join('|');
-  }, [placed, reg, width, height, ins.top, bottom, level, mode, index]);
+  }, [placed, reg, width, height, ins.top, bottom, level, mode, index]);   // eslint-disable-line react-hooks/exhaustive-deps
   const isMasked = useMemo(() => new Set(masked ? masked.split('|') : []), [masked]);
 
   const [track, setTrack] = useState(true);
@@ -166,20 +173,23 @@ export default function MapScreen() {
     return { spots: sp, buoy: sp[0] ? refBuoy(index.buoys, sp[0].s) : null };
   }, [me, index]);
 
+  // Un repère masqué n'est pas rendu du tout : une vue vide dans un Marker fait réapparaître l'épingle rouge native d'iOS
+  // (vu sur iPhone le 29/11).
   const markers = useMemo(() => {
     const { at, cl } = placed;
-    const beacon = (b: Buoy, label: boolean) => (
-      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} label={label && !isMasked.has(`bl:${b.id}`)} hidden={isMasked.has(`b:${b.id}`)} track={track} onPress={() => open(`b:${b.id}`)} />
+    const beacon = (b: Buoy, k: number) => (
+      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} size={k === 0 && isMasked.has(`bl:${b.id}`) ? 1 : k} track={track} onPress={() => open(`b:${b.id}`)} />
     );
+    const buoys = index.buoys.filter(b => fresh[b.id] !== 'off' && !isMasked.has(`b:${b.id}`));
     if (level === 'far') {
       return [
-        ...cl.map(c => <ClusterMark key={`r:${c.region}`} c={c} mode={mode} big={at[c.region] === 0} hidden={isMasked.has(c.region)} track={track} onPress={() => zoomTo(c)} />),
-        ...index.buoys.filter(b => fresh[b.id] !== 'off' && at[`b:${b.id}`] === 0).map(b => beacon(b, false)),
+        ...cl.filter(c => !isMasked.has(c.region)).map(c => <ClusterMark key={`r:${c.region}`} c={c} mode={mode} big={at[c.region] === 0} track={track} onPress={() => zoomTo(c)} />),
+        ...buoys.filter(b => at[`b:${b.id}`] >= 0).map(b => beacon(b, at[`b:${b.id}`] + 1)),
       ];
     }
     return [
-      ...index.spots.map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={isMasked.has(`s:${s.slug}`) ? -2 : at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
-      ...index.buoys.filter(b => fresh[b.id] !== 'off').map(b => beacon(b, at[`b:${b.id}`] === 0)),
+      ...index.spots.filter(s => !isMasked.has(`s:${s.slug}`)).map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
+      ...buoys.map(b => beacon(b, buoySize(at[`b:${b.id}`]))),
     ];
   }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -294,9 +304,9 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
   const label = mode === 'vent'
     ? `${s.name}${fav ? ', favori' : ''}, vent ${n.wind ?? '—'} kilomètres heure, ${sector(n.wdir)}${wc ? ', ' + WIND_WORD[wc] : ''}`
     : `${s.name}${fav ? ', favori' : ''}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, ${sector(n.dir)}`;
-  const big = size === 0 && detail, pill = size === 0 || (detail && size === 1);
+  const big = size === 0 && detail, pill = size === 0 || (detail && size === 1), mini = size === (detail ? 2 : 1);
   return (
-    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr} tappable={size !== -2}
+    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={fav ? 7 : big ? 6 : pill ? 5 : 1} accessibilityLabel={label}>
       {big ? (
         <View style={[st.detail, fav && st.favPill]}>
@@ -305,25 +315,26 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
         </View>
       ) : pill ? (
         <View style={[st.pill, fav && st.favPill]}><Values mode={mode} s={s} onDark={fav} />{fav && <Text style={st.star}>★</Text>}</View>
+      ) : mini ? (
+        <View style={[st.mini, fav && st.favPill]}><Swatch color={bg} dir={mode === 'vent' ? n.wdir : mode === 'houle' ? n.dir : null} light /><Text style={[st.v, fav && { color: OG.onAbyss }]}>{mode === 'vent' ? n.wind ?? '—' : mode === 'periode' ? (n.tp != null ? Math.round(n.tp) : '—') : fr(n.hs)}</Text></View>
       ) : (
-        <View style={st.hit}>{size !== -2 && <View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} />}</View>
+        <View style={st.hit}><View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} /></View>
       )}
     </Marker>
   );
 }
 
-function ClusterMark({ c, mode, big, hidden, track, onPress }: { c: Cluster; mode: Mode; big: boolean; hidden: boolean; track: boolean; onPress: () => void }) {
+function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode; big: boolean; track: boolean; onPress: () => void }) {
   const u = mode === 'vent' ? ' km/h' : mode === 'periode' ? ' s' : ' m';
   const f = (v: number | null) => (v == null ? '—' : mode === 'houle' ? fr(v) : String(Math.round(v)));
   const range = c.min == null ? '—' : f(c.min) === f(c.max) ? `${f(c.max)}${u}` : `${f(c.min)}–${f(c.max)}${u}`;
   const lo = mode === 'vent' ? windCell(c.min) : mode === 'periode' ? periodCell(c.min) : sizeCell(c.min);
   const hi = mode === 'vent' ? windCell(c.max) : mode === 'periode' ? periodCell(c.max) : sizeCell(c.max);
-  const tr = useTrack(`${big}|${hidden}|${range}|${c.n}|${mode}`) || track;
+  const tr = useTrack(`${big}|${range}|${c.n}|${mode}`) || track;
   return (
-    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr} tappable={!hidden}
+    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={5} accessibilityLabel={`${regionName(c.region)}, ${c.n} spots, ${range}. Toucher pour zoomer`}>
-      {hidden ? <View style={st.none} /> : (
-        <View style={[st.cluster, !big && st.clusterS]}>
+      <View style={[st.cluster, !big && st.clusterS]}>
           <LinearGradient colors={[hi, lo]} style={st.cBand} />
           {big ? (
             <View>
@@ -331,25 +342,24 @@ function ClusterMark({ c, mode, big, hidden, track, onPress }: { c: Cluster; mod
               <Text style={st.cVal}>{range}</Text>
             </View>
           ) : <Text style={st.cName} numberOfLines={1}>{regionName(c.region)} <Text style={st.cVal}>{range}</Text></Text>}
-        </View>
-      )}
+      </View>
     </Marker>
   );
 }
 
 /** Bouée V2 : pictogramme doré sur abysse (or = mesure réelle), halo STATIQUE en direct (aucune animation dans un repère,
- *  revue de René). Avec la place : étiquette « signature » (nom, hauteur · période) ; sinon le pictogramme seul ; sous les
- *  commandes : masquée. Largeur fixe pour que l'ancre tombe au centre du pictogramme. */
-function BuoyMark({ b, f, label, hidden, track, onPress }: { b: Buoy; f: Fresh; label: boolean; hidden: boolean; track: boolean; onPress: () => void }) {
-  const tr = useTrack(`${f}|${label}|${hidden}|${b.hs}|${b.tp}|${b.tm}`) || track, w = label ? BUOY_W : BADGE + 2 * BUOY_PAD;
+ *  revue de René). size : 0 = signature (nom, hauteur · période), 1 = pictogramme, 2 = petit pictogramme. Largeur fixe
+ *  pour que l'ancre tombe au centre du pictogramme. */
+function BuoyMark({ b, f, size, track, onPress }: { b: Buoy; f: Fresh; size: number; track: boolean; onPress: () => void }) {
+  const tr = useTrack(`${f}|${size}|${b.hs}|${b.tp}|${b.tm}`) || track, d = size === 2 ? 22 : BADGE, w = size === 0 ? BUOY_W : d + 2 * BUOY_PAD;
   return (
-    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr} tappable={!hidden}
-      anchor={{ x: (BUOY_PAD + BADGE / 2) / w, y: 0.5 }} zIndex={8}
+    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr}
+      anchor={{ x: (BUOY_PAD + d / 2) / w, y: 0.5 }} zIndex={8}
       accessibilityLabel={`Bouée ${b.name}, mesure ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${f === 'live' ? 'en direct' : f === 'recent' ? 'récente' : 'ancienne'}`}>
-      <View style={{ width: w, height: BADGE + 2 * BUOY_PAD, opacity: hidden ? 0 : 1 }}>
-        <View style={[st.bu, label && st.buLab]}>
-          <BuoyBadge size={BADGE} f={f} />
-          {label && (
+      <View style={{ width: w, height: d + 2 * BUOY_PAD }}>
+        <View style={[st.bu, size === 0 && st.buLab]}>
+          <BuoyBadge size={d} f={f} />
+          {size === 0 && (
             <View style={{ flexShrink: 1 }}>
               <View style={st.buRow}>{f === 'live' && <View style={st.liveDot} />}<Text style={st.buName} numberOfLines={1}>{b.name}</Text></View>
               <Text style={st.buLabT} numberOfLines={1}>{fr(b.hs)} m{perTxt(b) ? ` · ${perTxt(b)}` : ''}</Text>
@@ -402,7 +412,7 @@ const st = themed(() => StyleSheet.create({
   buRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   buName: { fontFamily: F.tX, fontSize: 9.5, letterSpacing: 0.6, color: OG.onAbyss2, textTransform: 'uppercase' },
   buLabT: { fontFamily: F.num, fontSize: 12, color: OG.gold, letterSpacing: -0.3 },
-  none: { width: 1, height: 1 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingLeft: 3, paddingRight: 8, borderRadius: 13, backgroundColor: 'rgba(253,251,247,0.94)', borderWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff', ...mark },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: OG.live },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },

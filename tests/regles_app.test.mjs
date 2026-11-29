@@ -58,6 +58,19 @@ eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucket
   eq('carte (loin) : bouée sous un regroupement masquée, bouée au large gardée', [far['Landes'], far['b:anglet'], far['b:large']], [0, -1, 0]);
 }
 
+// ---------- carte V2 (retour iPhone du 29/11) : bouées d'abord, sans se chevaucher ; un spot garde une valeur lisible ----------
+{
+  const SIG = { w: 150, h: 40, dx: 55 }, DOT = { w: 34, h: 34 }, SMALL = { w: 22, h: 22 }, PILL = { w: 108, h: 32 }, MINI = { w: 60, h: 26 };
+  // Anglet, une bouée à 4 km au nord et un spot à 300 m, à l'échelle « près »
+  const at = place([
+    { id: 'b:anglet', lat: 43.532, lon: -1.615, prio: 3001, sizes: [SIG, DOT, SMALL] },
+    { id: 'b:voisine', lat: 43.568, lon: -1.615, prio: 3000, sizes: [SIG, DOT, SMALL] },
+    { id: 's:spot', lat: 43.532, lon: -1.6113, prio: 2.2, sizes: [PILL, MINI] },
+  ], 393 / 0.4, 3);
+  eq('carte V2 : deux bouées proches gardent chacune leur étiquette, le spot collé à la bouée lui cède la place', [at['b:anglet'], at['b:voisine'], at['s:spot']], [0, 0, -1]);
+  const at2 = place([{ id: 's:a', lat: 43.5, lon: -1.5, prio: 2, sizes: [PILL, MINI] }, { id: 's:b', lat: 43.5, lon: -1.4033, prio: 1, sizes: [PILL, MINI] }], 393 / 0.4, 3);
+  eq('carte V2 : spot sans place pour sa pastille → valeur seule plutôt qu’un point', at2, { 's:a': 0, 's:b': 1 });
+}
 // ---------- ambiances Ocean Glass (src/ambiance.ts) : soleil calculé, phases, transitions continues ----------
 {
   const s = sunTimes(Date.UTC(2026, 10, 28, 12), 43.665, -1.444);   // Hossegor, publié par la fiche : 8 h 15 / 17 h 31

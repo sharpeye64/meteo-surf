@@ -38,3 +38,20 @@ export function agoWords(h: number): string {
   const m = Math.round(h * 60);
   return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : h < 48 ? `il y a ${Math.round(h)} h` : `il y a ${Math.round(h / 24)} j`;
 }
+
+/** Pleines et basses mers ESTIMÉES d'après la courbe horaire du modèle, pour les spots sans port de référence (Espagne,
+ *  Portugal) : extremum local de la série, affiné par une parabole sur les trois heures voisines (±30 min au plus). Aucune
+ *  hauteur : le niveau du modèle est rapporté au niveau moyen, pas au zéro des cartes des ports (vu à Zarautz le 29/11 :
+ *  courbe tracée mais aucune heure de marée annoncée). */
+export function modelExtremes(t0: number, sea: (number | null | undefined)[]): { ms: number; type: 'PM' | 'BM' }[] {
+  const out: { ms: number; type: 'PM' | 'BM' }[] = [];
+  for (let i = 1; i < sea.length - 1; i++) {
+    const a = sea[i - 1], b = sea[i], c = sea[i + 1];
+    if (a == null || b == null || c == null) continue;
+    const type = b > a && b >= c ? 'PM' : b < a && b <= c ? 'BM' : null;
+    if (!type) continue;
+    const den = a - 2 * b + c, off = den ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * den))) : 0;
+    out.push({ ms: t0 + (i + off) * 36e5, type });
+  }
+  return out;
+}
