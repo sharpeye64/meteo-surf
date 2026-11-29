@@ -6,6 +6,7 @@ import re
 from pipeline import config, seo
 
 HEAD = re.compile(r"<head\b[^>]*>", re.IGNORECASE)
+ROBOTS_META = re.compile(r"""<meta\b[^>]*\sname=["']robots["'][^>]*>""", re.IGNORECASE)
 
 
 def main():
@@ -22,7 +23,7 @@ def main():
         raise SystemExit(f"Échec de la génération des pages : {seo.LAST_ERRORS}")
 
     for page in root.rglob("*.html"):
-        html = page.read_text(encoding="utf-8")
+        html = ROBOTS_META.sub("", page.read_text(encoding="utf-8"))
         html = HEAD.sub(r'\g<0>\n<meta name="robots" content="noindex">', html, count=1)
         page.write_text(html, encoding="utf-8")
 
