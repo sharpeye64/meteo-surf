@@ -72,10 +72,11 @@ export const ABYSS_GRADIENT = [OG.abyss2, OG.abyss] as const;
 
 /** Balise dorée d'une bouée : cœur doré, halo, cercles. Pulsation UNIQUEMENT si `live` et animations permises.
  *  (Sur la carte, un repère animé doit se redessiner : seuls les repères des bouées en direct le font.) */
-export function Beacon({ size = 13, live, rings = 1, dim }: { size?: number; live?: boolean; rings?: 0 | 1 | 2; dim?: boolean }) {
+/** still : jamais de pulsation (repères de carte : une animation dans un marqueur natif oblige à le recapturer sans cesse, revue de René). */
+export function Beacon({ size = 13, live, rings = 1, dim, still }: { size?: number; live?: boolean; rings?: 0 | 1 | 2; dim?: boolean; still?: boolean }) {
   const { reduceMotion } = useData();
   const v = useRef(new Animated.Value(0)).current;
-  const pulse = !!live && !reduceMotion;
+  const pulse = !!live && !reduceMotion && !still;
   useEffect(() => {
     if (!pulse) { v.setValue(0); return; }
     const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: MOTION.pulse, easing: Easing.out(Easing.quad), useNativeDriver: true }));
@@ -103,12 +104,14 @@ export function Beacon({ size = 13, live, rings = 1, dim }: { size?: number; liv
  *  `sun` : heures publiées du spot (fiche) si connues, sinon calcul pour lat / lon. Recalculée chaque minute. */
 export function useAmbiance(lat: number, lon: number, sun?: { rise: number; set: number } | null) {
   const minute = useMinute();
+  // revue de René : le calcul utilise les MÊMES coordonnées quantifiées (0,25°) que la clé du mémo, pas de dépendance cachée
+  const latQ = Math.round(lat * 4) / 4, lonQ = Math.round(lon * 4) / 4;
   return useMemo(() => {
     const now = minute * 6e4 || Date.now();
-    const s = sun ?? sunTimes(now, lat, lon) ?? { rise: now - 6 * 36e5, set: now + 6 * 36e5 };
+    const s = sun ?? sunTimes(now, latQ, lonQ) ?? { rise: now - 6 * 36e5, set: now + 6 * 36e5 };
     const am = ambianceAt(now, s.rise, s.set);
     return { phase: am.phase as Phase, veil: colorsAt(VEIL, am), band: colorsAt(BAND, am), darkMap: darkMapAt(now, s.set, am.phase) };
-  }, [minute, Math.round(lat * 4), Math.round(lon * 4), sun?.rise, sun?.set]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [minute, latQ, lonQ, sun?.rise, sun?.set]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Voile d'ambiance posé au-dessus de la carte (haut) : ne capte aucun toucher. */

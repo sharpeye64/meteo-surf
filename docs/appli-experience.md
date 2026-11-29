@@ -406,3 +406,40 @@ La direction D est validée par le porteur. Elle est développée en cinq étape
   - le flou réel du verre ;
   - les réglages « Réduire la transparence » et « Réduire les animations » ;
   - les panneaux et le défilement (correction de l'itération 5, pas encore validée sur l'appareil).
+
+
+## 15. Ocean Glass V2 (29/11/2026) : bouées de référence, revue de René, aperçus
+
+Demande du porteur après son test sur iPhone avec René : garder la direction D, pousser la finition (bouées en signature, Ma côte en tableau de bord, plus de finesse). **Aperçus d'abord, finition graphique seulement après validation.** Rien n'est fusionné ni publié.
+
+### P0 : bouée de référence (corrigé)
+- **Cause** : `pickRef` prenait « la plus proche EN DIRECT à 60 km ». Anglet (CANDHIS) est en direct moins d'1 h, Donostia moins de 2 h : dès 1 h d'âge, Donostia passait devant. Reproduit sur les données de production du 29/11 à 17 h 42 : 52 spots sur 214 affichaient une autre bouée que leur référence (les 23 spots d'Anglet à Erromardie → Donostia, Hendaye et la côte guipuscoane, la Biscaye, les Asturies, la Galice).
+- **Règle** : référence permanente (géographique), alternative dite en clair, remplacement seulement si la référence est indisponible (détail : [regles-communes.md](regles-communes.md) §4). Même règle sur le site (`buoyRef`) et dans l'appli (`pickRefAlt`) ; le robot ne garde que la référence des Landes, inchangée.
+- **Après** : 0 bascule silencieuse ; 48 spots gardent leur référence avec une alternative dite ; 4 spots de Galice affichent une alternative car Cabo Silleiro est muette depuis le 21/11.
+- **Affichage** : fiche spot (« ALTERNATIVE » ou « En direct aussi : Donostia… »), écran Bouées (référence / alternative en tête des voisines), Ma côte (« Alt. » ; l'alternative complète viendra avec la nouvelle carte de Ma côte, la pastille actuelle la tronquerait), site (« En direct aussi : … » sous la bouée).
+- **Références auditées, non modifiées, à arbitrer** :
+  - Landes sud (Saint-Girons à Tarnos) : Gascogne à 320–333 km (D9), alors qu'Anglet est à 9–51 km ;
+  - Oléron (Le Douhet, Les Boulassiers, Les Huttes, Vert Bois, Grand Village) : Bilbao-Vizcaya à 285–295 km, quasi à égalité avec Gascogne ; aucune bouée côtière à moins de 130 km ;
+  - Le Sillon (Saint-Malo) : Gascogne à 446 km ;
+  - Royan, Pontaillac, Nauzan : Cap Ferret à 113 km.
+- **Limite** : une bouée sans hauteur (`hs` absent) n'est pas proposée, donc ne peut pas être la référence (cas rare, commentaire dans `rules.ts`).
+
+### Revue technique de René (PR #23, 28/11) : correctifs
+1. **Balises animées** : plus aucune animation dans un repère de carte (`Beacon still`) ; `tracksViewChanges` n'est plus maintenu pour les bouées en direct. La pulsation reste dans les fiches. L'A/B de performance demandé n'a plus d'objet pour la carte.
+2. **`tracksViewChanges` réactivé au déplacement** : chaque repère ne se recapture que si SON aspect change (`useTrack` : taille, valeurs, favori, mode) ; le changement de thème de carte recapture tout. Le masquage d'autres repères pendant un déplacement ne réveille plus toute la carte.
+3. **Mémo `useAmbiance`** : le calcul utilise les mêmes coordonnées quantifiées (0,25°) que la clé du mémo.
+4. **Jour solaire** : `sunTimes` prend la date solaire du lieu (UTC + longitude / 15 h) au lieu de la date UTC. Choisi plutôt qu'un fuseau IANA : indépendant de l'heure d'été, et le lever comme le coucher y tombent toujours. Test : Hossegor, Supertubos, Zurriola, de 23 h à 2 h et à midi (heure locale), les 31/12, 01/01, 29/03, 25/10 et 15/07 (l'ancien code échouait sur 15 de ces cas).
+- Non testé automatiquement : le hook `useAmbiance` lui-même (pas de moteur de rendu React dans les tests).
+
+### Aperçus haute fidélité (canevas « Ocean Glass V2 — aperçus »)
+Six écrans iPhone 15 Pro sur données réelles du 29/11 (prévision de 17 h, bouées de 16 h) : carte de jour régionale et locale, carte au crépuscule, Ma côte (Le VVF, La Gravière, Lacanau), fiche Le VVF, Bouées. Propositions principales :
+- **pictogramme de bouée** (coque, bande, mât, feu, ligne d'eau) en or sur abysse ; trois tailles selon la place (signature, compacte, pictogramme) ; halo statique pour « en direct », sans halo pour « récente », estompé pour « ancienne », contour gris pour « indisponible » ;
+- **mer = mesures, terre = prévisions** : pastilles des spots côté terre ; priorité anticollision bouée > favori > spot ; rien sous les commandes ;
+- crépuscule : lueur venue de l'ouest-sud-ouest (là où le soleil se couche sur l'océan) et quelques reflets statiques, au lieu d'un dégradé uniforme ;
+- Ma côte : courbe 48 h sur échelle commune 0–3 m, nuits ombrées, flèches de vent colorées par catégorie, bouée de référence sur sa propre ligne (jamais posée sur la courbe) ; bandeau « océan au couchant » à la place du grand cercle ;
+- fiche spot : la bouée de référence remonte juste sous les conditions ;
+- Bouées : 24 h mesurées en courbe dorée, âge jamais tronqué (le sous-titre se coupe avant l'âge).
+- **Expo Go** : tout ce qui est montré (react-native-svg, expo-linear-gradient, expo-blur ; Liquid Glass natif iOS 26 via `expo-glass-effect`, inclus dans Expo Go, repli en vue normale). **Development build + MapLibre** : fond de carte à nous (eau teintée, relief sous-marin), symboles et collisions natifs, lueur posée sur l'eau. Onglets natifs (`expo-router/native-tabs`) : compatibilité avec Expo Go non documentée, barre maison conservée.
+
+### Tests
+`tsc` ; `regles_app` (dont le cas réel du VVF, les références et alternatives, le jour solaire) ; `regles_site` ; `test_regles` (robot) ; `heures_app`, `heures_site` ; `test_offline` (pipeline complet). Site vérifié dans l'aperçu local avec le cas du VVF rejoué (« En direct aussi : Pasaia (côte)… »).

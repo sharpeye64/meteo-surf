@@ -10,7 +10,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import Arrow from './Arrow';
-import { ageTxt, Buoy, freshOf, fr, loadSheet, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat, WindCat } from './data';
+import { ageTxt, Buoy, dayTxt, freshOf, fr, loadSheet, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat, WindCat } from './data';
 import Info from './Info';
 import { Blink } from './Live';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -199,7 +199,7 @@ export default function SpotSheet({ spot }: { spot: SpotLite }) {
         </View>
         </View>
 
-        {ref ? <RefBuoy b={ref.b} km={ref.k} /> : (
+        {ref ? <RefBuoy r={ref} /> : (
           <View style={st.card}><Text style={st.cardK}>Bouée de référence</Text><Text style={st.cardS}>Aucune bouée n’a de mesure exploitable autour de ce spot pour le moment.</Text></View>
         )}
     </Panel>
@@ -231,11 +231,12 @@ function Leg({ c, t }: { c: string; t: string }) {
 
 /** Bouée de référence (même règle que le site) : sa DERNIÈRE mesure, quelle que soit l'heure choisie ; « en direct »
  *  seulement si elle l'est selon la cadence de la station (jamais « maintenant » pour une mesure de 17 h). */
-function RefBuoy({ b, km }: { b: Buoy; km: number }) {
-  const f = freshOf(b);
+function RefBuoy({ r }: { r: NonNullable<ReturnType<typeof refBuoy>> }) {
+  const { b, k: km, isRef, ref, alt } = r, f = freshOf(b);
+  const go = (x: Buoy) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push({ pathname: '/bouee/[slug]', params: { slug: x.slug } }); };
   return (
-    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push({ pathname: '/bouee/[slug]', params: { slug: b.slug } }); }}
-      style={({ pressed }) => [st.buoy, pressed && st.pressed]} accessibilityLabel={`Bouée ${b.name}, ${f === 'live' ? 'mesure en direct' : 'dernière mesure'} ${fr(b.hs)} mètre, ${ageTxt(b.time)}`}>
+    <Pressable onPress={() => go(b)}
+      style={({ pressed }) => [st.buoy, pressed && st.pressed]} accessibilityLabel={`${isRef ? 'Bouée de référence' : `Alternative à la bouée ${ref.b.name}, indisponible : bouée`} ${b.name}, ${f === 'live' ? 'mesure en direct' : 'dernière mesure'} ${fr(b.hs)} mètre, ${ageTxt(b.time)}`}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 26, overflow: 'hidden' }]}>
         <LinearGradient colors={ABYSS_GRADIENT} style={StyleSheet.absoluteFill} />
         <View style={st.buoyGlow} />
@@ -243,7 +244,7 @@ function RefBuoy({ b, km }: { b: Buoy; km: number }) {
       <View style={st.buoyTop}>
         <View style={{ marginLeft: -16, marginVertical: -16 }}><Beacon size={9} live={f === 'live'} rings={f === 'old' || f === 'off' ? 0 : 1} dim={f === 'old' || f === 'off'} /></View>
         {f === 'live' && <View style={[st.dot, { backgroundColor: OG.live }]} />}
-        <Text style={st.buoyK} numberOfLines={1}>{f === 'live' ? 'MESURE EN DIRECT' : 'DERNIÈRE MESURE'} · {b.name.toUpperCase()} · {Math.round(km)} KM</Text>
+        <Text style={st.buoyK} numberOfLines={1}>{!isRef ? 'ALTERNATIVE' : f === 'live' ? 'MESURE EN DIRECT' : 'DERNIÈRE MESURE'} · {b.name.toUpperCase()} · {Math.round(km)} KM</Text>
       </View>
       <View style={st.buoyRow}>
         <Text style={st.buoyV}>{fr(b.hs)}<Text style={st.buoyU}> m</Text></Text>
@@ -253,6 +254,11 @@ function RefBuoy({ b, km }: { b: Buoy; km: number }) {
         </View>
       </View>
       <Text style={st.buoyF}>{ageTxt(b.time)}{b.sst != null ? ` · eau ${fr(b.sst, 0)} °C` : ''}  ›</Text>
+      {/* référence permanente : jamais remplacée en silence (P0 V2) */}
+      {!isRef && <Text style={st.buoyF}>Référence {ref.b.name} indisponible · {ref.b.silent ? `pas de mesure depuis ${dayTxt(ref.b.time)}` : ageTxt(ref.b.time)}</Text>}
+      {alt && <Pressable onPress={() => go(alt.b)} hitSlop={8} accessibilityLabel={`${freshOf(alt.b) === 'live' ? 'Autre mesure en direct' : 'Mesure plus récente'} : bouée ${alt.b.name}, ${fr(alt.b.hs)} mètre, ${ageTxt(alt.b.time)}`}>
+        <Text style={st.buoyF} numberOfLines={1}>{freshOf(alt.b) === 'live' ? 'En direct aussi' : 'Plus récente'} : <Text style={{ color: OG.gold }}>{alt.b.name} {fr(alt.b.hs)} m{perTxt(alt.b) ? ` · ${perTxt(alt.b)}` : ''}</Text> · {Math.round(alt.k)} km · {ageTxt(alt.b.time)}  ›</Text>
+      </Pressable>}
     </Pressable>
   );
 }

@@ -10,10 +10,12 @@ export type RGBA = [number, number, number, number];
 
 const rad = Math.PI / 180;
 
-/** Lever et coucher du soleil (instants, ms) pour la date civile UTC de `ms`, à la latitude / longitude données.
+/** Lever et coucher du soleil (instants, ms) du JOUR SOLAIRE du lieu qui contient `ms`, à la latitude / longitude données.
+ *  Revue de René : la date UTC n'est pas le jour du lieu (Portugal, été, passages d'heure). La date solaire (UTC + longitude / 15 h)
+ *  ne dépend ni du fuseau ni de l'heure d'été, et le lever comme le coucher y tombent toujours (testé : 23 h – 2 h, 31/12, mars, octobre).
  *  null pour le jour ou la nuit polaire (inutile sur nos côtes, mais jamais de valeur inventée). */
 export function sunTimes(ms: number, lat: number, lon: number): { rise: number; set: number } | null {
-  const d = new Date(ms), y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
+  const d = new Date(ms + (lon / 15) * 36e5), y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
   const midnight = Date.UTC(y, m, day);
   const n = Math.floor((midnight - Date.UTC(y, 0, 1)) / 864e5) + 1;            // jour de l'année
   const g = (2 * Math.PI / 365) * (n - 1);                                      // année fractionnaire (à midi près)

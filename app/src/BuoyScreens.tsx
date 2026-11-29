@@ -64,7 +64,8 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
     // bouée de référence : même règle que le site (src/rules.ts), Landes et Sainte-Barbe compris ; aucune bouée utilisable
     // (aucune mesure, heures incohérentes) : pas de bouée mise en avant, jamais une bouée prise au hasard
     const main = refBuoy(index.buoys, spot);
-    const others = all.filter(x => x.b.id !== main?.b.id && x.k < 200).slice(0, 4);
+    const extra = main ? [main.alt, main.isRef ? null : main.ref].filter(Boolean) as { b: Buoy; k: number }[] : [];   // alternative / référence d'abord
+    const others = [...extra, ...all.filter(x => x.b.id !== main?.b.id && !extra.some(e => e.b.id === x.b.id) && x.k < 200)].slice(0, 4);
     const off = all.find(x => x.b.large);
     if (off && off.b.id !== main?.b.id && !others.some(x => x.b.id === off.b.id)) others.push(off);
     return { main, others };
@@ -87,7 +88,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
           <Pressable onPress={() => onOpen(M.b)} style={({ pressed }) => [st.hero, pressed && { opacity: 0.9 }]}>
             <View style={st.heroTop}>
               <Lamp b={M.b} />
-              <Text style={st.heroK} numberOfLines={1}>{M.b.large ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
+              <Text style={st.heroK} numberOfLines={1}>{M.isRef ? 'RÉFÉRENCE' : 'ALTERNATIVE'} · {M.b.large ? 'AU LARGE' : 'À LA CÔTE'} · {M.b.name.toUpperCase()} · {Math.round(M.k)} KM</Text>
             </View>
             <View style={st.heroRow}>
               <Text style={st.heroH}>{fr(M.b.hs)}<Text style={st.heroU}> m</Text></Text>
@@ -100,7 +101,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
           </Pressable>
           {!!mine!.others.length && (
             <View style={st.group}>
-              {mine!.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${x.b.large ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
+              {mine!.others.map((x, i) => <BuoyLine key={x.b.id} b={x.b} i={i + 1} first={i === 0} note={`${x.b.id === M.alt?.b.id ? (freshOf(x.b) === 'live' ? 'en direct aussi' : 'plus récente') : !M.isRef && x.b.id === M.ref.b.id ? 'référence indisponible' : x.b.large ? 'au large' : 'à la côte'} · ${Math.round(x.k)} km`} onOpen={onOpen} />)}
             </View>
           )}
         </View>

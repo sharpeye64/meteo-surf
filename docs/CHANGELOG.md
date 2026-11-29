@@ -2,6 +2,12 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 29/11/2026
+
+- **Bouée de référence** (site et appli, PR #23, non publiée) : la référence d'un spot est géographique et ne bascule plus en silence quand sa mesure vieillit (le VVF passait d'Anglet à Donostia). Une bouée plus fraîche est dite en clair (« En direct aussi : … ») ; l'alternative ne remplace la référence que si celle-ci est indisponible. Voir [regles-communes.md](regles-communes.md) §4 et [appli-experience.md](appli-experience.md), section 15.
+- **Appli, revue de René** : repères de carte sans animation, recapture ciblée des repères, mémo d'ambiance cohérent, jour solaire du lieu pour le lever et le coucher.
+- **Ocean Glass V2** : aperçus haute fidélité présentés au porteur (six écrans), en attente de validation avant la finition graphique.
+
 ## 28/11/2026
 
 - **Appli iOS, direction Ocean Glass** (PR #23, non fusionnée) : design system partagé (`src/ocean.tsx`), ambiances aube, jour, crépuscule et nuit selon le soleil local, carte et contrôles en verre, Ma côte, fiche spot, bouées, recherche et comparateur harmonisés. Les codes couleur de la frise et l'anticollision sont inchangés. Voir [appli-experience.md](appli-experience.md), section 14.

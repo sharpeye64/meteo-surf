@@ -42,7 +42,7 @@ const CLUSTER = { w: 146, h: 46 }, CLUSTER_S = { w: 108, h: 30 };
 const BEACON = 13, BEACON_BOX = BEACON * 4, LAB_OVERLAP = 12;   // la balise occupe 52 px, son étiquette remonte de 12 px
 
 export default function MapScreen() {
-  const { index: idx, offline, isFav, favs, reduceMotion } = useData();
+  const { index: idx, offline, isFav, favs } = useData();
   const index = idx!;
   const minute = useMinute();
   const ins = useSafeAreaInsets();
@@ -113,7 +113,8 @@ export default function MapScreen() {
   const isMasked = useMemo(() => new Set(masked ? masked.split('|') : []), [masked]);
 
   const [track, setTrack] = useState(true);
-  useEffect(() => { setTrack(true); const t = setTimeout(() => setTrack(false), 700); return () => clearTimeout(t); }, [placed, masked, dark, sat]);
+  // changement de thème de carte : tous les repères ; le reste (placement, masquage, valeurs) : chaque repère selon SON aspect (useTrack)
+  useEffect(() => { setTrack(true); const t = setTimeout(() => setTrack(false), 700); return () => clearTimeout(t); }, [dark, sat]);
 
   const last = useRef(0);
   const open = useCallback((id: string) => {
@@ -162,7 +163,7 @@ export default function MapScreen() {
   const markers = useMemo(() => {
     const { at, cl } = placed;
     const beacon = (b: Buoy, label: boolean) => (
-      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} label={label} track={track || (fresh[b.id] === 'live' && !reduceMotion)} onPress={() => open(`b:${b.id}`)} />
+      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} label={label} track={track} onPress={() => open(`b:${b.id}`)} />
     );
     if (level === 'far') {
       return [
@@ -174,7 +175,7 @@ export default function MapScreen() {
       ...index.spots.map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={isMasked.has(`s:${s.slug}`) ? -1 : at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
       ...index.buoys.filter(b => fresh[b.id] !== 'off').map(b => beacon(b, at[`b:${b.id}`] === 0 && !isMasked.has(`b:${b.id}`))),
     ];
-  }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo, reduceMotion]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const ic = glassIsDark('float') ? OG.onAbyss : OG.ink, ic2 = glassIsDark('float') ? OG.onAbyss2 : OG.ink2;
   return (
@@ -273,14 +274,22 @@ function Values({ mode, s, onDark }: { mode: Mode; s: SpotLite; onDark?: boolean
   );
 }
 
+/** Revue de René (PR #23) : tracksViewChanges vrai 0,7 s après un changement de l'ASPECT du repère seulement (pas à chaque
+ *  déplacement de carte qui fait varier le masquage d'autres repères). */
+function useTrack(sig: string) {
+  const [t, setT] = useState(true);
+  useEffect(() => { setT(true); const x = setTimeout(() => setT(false), 700); return () => clearTimeout(x); }, [sig]);
+  return t;
+}
+
 function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite; mode: Mode; size: number; detail: boolean; fav: boolean; track: boolean; onPress: () => void }) {
-  const n = s.now, wc = windCat(n.wind, n.wdir, s.ori), bg = cellOf(mode, n);
+  const n = s.now, tr = useTrack(`${size}|${detail}|${fav}|${mode}|${n.hs}|${n.tp}|${n.dir}|${n.wind}|${n.wdir}`) || track, wc = windCat(n.wind, n.wdir, s.ori), bg = cellOf(mode, n);
   const label = mode === 'vent'
     ? `${s.name}${fav ? ', favori' : ''}, vent ${n.wind ?? '—'} kilomètres heure, ${sector(n.wdir)}${wc ? ', ' + WIND_WORD[wc] : ''}`
     : `${s.name}${fav ? ', favori' : ''}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, ${sector(n.dir)}`;
   const big = size === 0 && detail, pill = size === 0 || (detail && size === 1);
   return (
-    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={track}
+    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={fav ? 7 : big ? 6 : pill ? 5 : 1} accessibilityLabel={label}>
       {big ? (
         <View style={[st.detail, fav && st.favPill]}>
@@ -302,8 +311,9 @@ function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode;
   const range = c.min == null ? '—' : f(c.min) === f(c.max) ? `${f(c.max)}${u}` : `${f(c.min)}–${f(c.max)}${u}`;
   const lo = mode === 'vent' ? windCell(c.min) : mode === 'periode' ? periodCell(c.min) : sizeCell(c.min);
   const hi = mode === 'vent' ? windCell(c.max) : mode === 'periode' ? periodCell(c.max) : sizeCell(c.max);
+  const tr = useTrack(`${big}|${range}|${c.n}|${mode}`) || track;
   return (
-    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={track}
+    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr}
       anchor={{ x: 0.5, y: 0.5 }} zIndex={5} accessibilityLabel={`${regionName(c.region)}, ${c.n} spots, ${range}. Toucher pour zoomer`}>
       <View style={[st.cluster, !big && st.clusterS]}>
         <LinearGradient colors={[hi, lo]} style={st.cBand} />
@@ -316,15 +326,15 @@ function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode;
   );
 }
 
-/** Bouée : balise dorée (or = mesure réelle). Pulsation seulement en direct ; ancienne = en retrait. */
+/** Bouée : balise dorée (or = mesure réelle), statique sur la carte (la pulsation reste dans les fiches) ; ancienne = en retrait. */
 function BuoyMark({ b, f, label, track, onPress }: { b: Buoy; f: string; label: boolean; track: boolean; onPress: () => void }) {
-  const h = label ? BEACON_BOX - LAB_OVERLAP + 22 : BEACON_BOX;
+  const h = label ? BEACON_BOX - LAB_OVERLAP + 22 : BEACON_BOX, tr = useTrack(`${f}|${label}|${b.hs}|${b.tp}|${b.tm}`) || track;
   return (
-    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={track}
+    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr}
       anchor={{ x: 0.5, y: BEACON_BOX / 2 / h }} zIndex={8}
       accessibilityLabel={`Bouée ${b.name}, mesure ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${f === 'live' ? 'en direct' : f === 'recent' ? 'récente' : 'ancienne'}`}>
       <View style={{ alignItems: 'center' }}>
-        <Beacon size={BEACON} live={f === 'live'} rings={f === 'old' ? 0 : 1} dim={f === 'old'} />
+        <Beacon size={BEACON} live={f === 'live'} rings={f === 'old' ? 0 : 1} dim={f === 'old'} still />
         {label && (
           <View style={[st.buLab, { marginTop: -LAB_OVERLAP }]}>
             {f === 'live' && <View style={st.liveDot} />}

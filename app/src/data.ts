@@ -1,5 +1,5 @@
 import { tMs } from './time';
-import { ageWords, BUOY_ONLY, candidates, Fresh, freshState, liveLim, pickRef, WIND_WORD, WindCat, windCat } from './rules';
+import { ageWords, BUOY_ONLY, candidates, Fresh, freshState, liveLim, pickRefAlt, WIND_WORD, WindCat, windCat } from './rules';
 export { dayTxt } from './rules';
 export { windCat, WIND_WORD } from './rules';
 export type { Fresh, WindCat } from './rules';
@@ -89,19 +89,23 @@ export const buoyKind = (b: { id: string; kind?: Buoy['kind'] }): NonNullable<Bu
 export const freshOf = (b: { id: string; lim?: number | null; time: string; silent?: boolean }): Fresh => freshState(ageH(b.time), liveLim(b), !!b.silent);
 export const isLive = (b: { id: string; lim?: number | null; time: string; silent?: boolean }) => freshOf(b) === 'live';
 
-/** Bouée de référence d'un spot : MÊME règle que le site (src/rules.ts : candidates + pickRef ; web/index.html : buoyChoices +
- *  pickBuoy) : Landes (Cap Ferret au nord, Gascogne ailleurs, D9), Sainte-Barbe réservée à son spot, puis la plus proche en
- *  direct à 60 km au plus, puis la plus proche de moins de 6 h, puis la plus fraîche. Distances depuis le point du spot (pt). */
+/** Bouée de référence d'un spot : MÊME règle que le site (src/rules.ts : candidates + pickRefAlt ; web/index.html : buoyChoices +
+ *  buoyRef) : référence permanente (Landes D9, sinon la plus proche ; Sainte-Barbe réservée à son spot), alternative dite
+ *  explicitement, jamais de bascule silencieuse. Distances depuis le point du spot (pt). */
 /** Point du spot pour les distances aux bouées : point de prévision (« pt ») si le point affiché est recalé sur la côte. */
 export const spotPoint = (spot: SpotLite) => ({ name: spot.name, region: spot.region, lat: spot.pt ? spot.pt[0] : spot.lat, lon: spot.pt ? spot.pt[1] : spot.lon });
 export { hav } from './rules';
 
-export function refBuoy(buoys: Buoy[], spot: SpotLite): { b: Buoy; k: number } | null {
+export type BuoyAt = { b: Buoy; k: number };
+/** b, k : bouée AFFICHÉE ; isRef : c'est la référence permanente ; ref : la référence ; alt : alternative à dire explicitement. */
+export function refBuoy(buoys: Buoy[], spot: SpotLite): (BuoyAt & { isRef: boolean; ref: BuoyAt; alt: BuoyAt | null }) | null {
   const s = spotPoint(spot), now = Date.now();   // UNE heure pour toutes les bouées : à âge égal, la plus proche (tri stable),
   // jamais un choix qui dépend de la milliseconde du calcul (vu le 28/11 : Anglet ou Gascogne selon l'écran)
   const list = candidates(s, buoys.map(b => ({ ...b, kind: buoyKind(b), ageH: (now - tMs(b.time)) / 36e5, lim: liveLim(b) })));
-  const r = pickRef(list);
-  return r ? { b: r.b, k: r.km } : null;
+  const { ref, alt, shown } = pickRefAlt(list);
+  if (!ref || !shown) return null;
+  const at = (c: { b: Buoy; km: number }) => ({ b: c.b, k: c.km });
+  return { ...at(shown), isRef: shown === ref, ref: at(ref), alt: alt && alt !== shown ? at(alt) : null };
 }
 
 // âge d'une mesure en INSTANTS (issue #2) : heures publiées avec décalage ; l'ancien format est lu comme heure de Paris

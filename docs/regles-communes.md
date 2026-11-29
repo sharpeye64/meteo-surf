@@ -52,7 +52,13 @@ N, NNE, NE… NNO : `round(degrés / 22,5) mod 16`. C'est la direction **d'où**
 
 **Bouée utilisable** pour un choix automatique : ni muette, ni heure illisible, ni datée de plus de 15 min dans le futur (site : `pvUsable` ; appli : `usable`).
 
-**Choix par défaut**, dans cet ordre (site : `pickBuoy` ; appli : `pickRef`). Les étapes 2 à 5 ne prennent que des bouées utilisables :
+**Référence permanente et alternative (V2, 29/11/2026)** (site : `buoyRef` ; appli : `refOf` + `pickRefAlt`). Constat du porteur : le VVF passait d'Anglet (7 km) à Donostia (38 km) dès que la mesure d'Anglet avait plus d'1 h (cadence CANDHIS), sans le dire. Le 29/11 à 17 h 42, 52 spots sur 214 affichaient ainsi une autre bouée que leur référence.
+- **Référence** : géographique, jamais selon la fraîcheur. Dans les Landes, la règle D9 (Cap Ferret au nord, Gascogne au sud) ; ailleurs, la plus proche des bouées proposées. Mêmes références qu'avant quand toutes les bouées sont à jour : aucune n'a été changée.
+- **Bouée affichée** : la référence, avec son âge, tant qu'elle n'est pas indisponible (muette, heure illisible ou incohérente, plus de 48 h). Indisponible : l'alternative est affichée à sa place, **dite « alternative »**.
+- **Alternative dite en clair** : référence récente → une autre bouée EN DIRECT à 60 km au plus (« En direct aussi : Donostia ») ; référence ancienne → la plus fraîche selon l'ancienne chaîne ci-dessous. « Plus fraîche » s'entend selon l'état (cadence de chaque station), pas l'âge brut : au VVF, Anglet et Donostia avaient tous deux 1,7 h.
+- Conséquence voulue : dans les Landes, une référence de plus de 6 h reste affichée (avec l'alternative) au lieu de basculer.
+
+**Alternative : ancienne chaîne de choix**, dans cet ordre (site : `pickAuto` ; appli : `pickRef`). Les étapes 2 à 5 ne prennent que des bouées utilisables :
 1. **Sur le site**, le choix fait à la main, retenu par spot. Il est respecté même pour une bouée muette.
 2. **Dans les Landes** (D9) : Cap Ferret au nord, Gascogne au sud, si sa mesure a moins de 6 h. Sinon Gascogne pour le nord.
 3. La plus proche **en direct selon sa cadence**, à 60 km au plus.

@@ -121,3 +121,30 @@ export function pickRef<B extends RBuoy & { silent?: boolean }>(list: Cand<B>[])
   if (ok.length) return ok.slice().sort((x, y) => x.b.ageH - y.b.ageH)[0];
   return list.filter(o => o.b.silent && Number.isFinite(o.b.ageH) && o.b.ageH >= -CLOCK_SKEW_H).sort((x, y) => x.b.ageH - y.b.ageH)[0] || null;
 }
+
+/** Bouée de référence PERMANENTE (V2, 29/11/2026) : géographique et océanographique, jamais selon la fraîcheur.
+ *  Landes (D9) : Cap Ferret au nord, Gascogne au sud ; ailleurs la plus proche des bouées proposées.
+ *  shortcut: une bouée sans hauteur (hs null) n'est pas proposée, donc ne peut pas être la référence ; à revoir si ça arrive souvent. */
+export function refOf<B extends RBuoy>(list: Cand<B>[]): Cand<B> | null {
+  return list.filter(o => o.pref != null).sort((x, y) => x.pref! - y.pref!)[0] || list[0] || null;
+}
+
+/** Référence, alternative et bouée affichée (site : buoyRef ; docs/regles-communes.md §4). La référence ne change jamais
+ *  en silence (vu le 29/11 : le VVF passait d'Anglet à Donostia dès que la mesure d'Anglet avait plus d'1 h) :
+ *  - référence en direct : pas d'alternative ;
+ *  - référence récente : alternative seulement si une autre bouée est EN DIRECT à 60 km au plus ;
+ *  - référence ancienne : alternative = l'ancienne chaîne (pickRef) sans la référence, si elle est plus fraîche ;
+ *  - référence indisponible (muette, heure illisible ou incohérente) : l'alternative est AFFICHÉE à sa place, dite « alternative ». */
+export function pickRefAlt<B extends RBuoy & { silent?: boolean }>(list: Cand<B>[]): { ref: Cand<B> | null; alt: Cand<B> | null; shown: Cand<B> | null } {
+  const ref = refOf(list);
+  if (!ref) return { ref: null, alt: null, shown: null };
+  const st = usable(ref.b) ? freshState(ref.b.ageH, ref.b.lim) : 'off';
+  if (st === 'live') return { ref, alt: null, shown: ref };
+  let alt = pickRef(list.filter(o => o !== ref));
+  if (alt && st !== 'off') {
+    // « plus fraîche » selon l'état (cadence de chaque station), pas l'âge brut : au VVF, Anglet et Donostia avaient tous deux 1,7 h
+    const live = usable(alt.b) && freshState(alt.b.ageH, alt.b.lim) === 'live' && alt.km <= 60;
+    if (st === 'recent' ? !live : !(usable(alt.b) && (live || alt.b.ageH < ref.b.ageH))) alt = null;
+  }
+  return { ref, alt, shown: st === 'off' ? alt || pickRef([ref]) : ref };
+}

@@ -2,7 +2,7 @@
 //   node tests/regles_app.test.mjs        (Node ≥ 23 : lit le .ts)
 // Les mêmes cas sont joués sur le site (tests/regles_site.test.js) et le robot (tests/test_regles.py).
 import { readFileSync } from 'node:fs';
-import { ageWords, candidates, freshState, liveLim, pickRef, sector, windCat } from '../app/src/rules.ts';
+import { ageWords, candidates, freshState, liveLim, pickRefAlt, sector, windCat } from '../app/src/rules.ts';
 import { createReloader } from '../app/src/reload.ts';
 import { createCachedLoader } from '../app/src/cache.ts';
 import { resolveSel } from '../app/src/selection.ts';
@@ -26,8 +26,10 @@ export function pool(ages) {
   });
 }
 for (const p of C.pick) {
-  const list = candidates(p.spot, pool(p.ages)), r = pickRef(list);
+  const list = candidates(p.spot, pool(p.ages)), R = pickRefAlt(list), r = R.shown;
   eq(`bouée : ${p.case}`, r ? r.b.id : null, p.want);
+  if ('ref' in p) eq(`  référence : ${p.case}`, R.ref ? R.ref.b.id : null, p.ref);
+  if ('alt' in p) eq(`  alternative : ${p.case}`, R.alt ? R.alt.b.id : null, p.alt);
   if (p.cands) eq(`  candidates : ${p.case}`, list.map(o => o.b.id).sort(), [...p.cands].sort());
 }
 
@@ -64,6 +66,20 @@ eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucket
   const at = (h, m = 0) => ambianceAt(Date.UTC(2026, 10, 28, h - 1, m), s.rise, s.set);
   eq('ambiances : nuit 6 h, aube 8 h 15, jour 12 h, crépuscule 17 h 30, nuit 19 h', [at(6).phase, at(8, 15).phase, at(12).phase, at(17, 30).phase, at(19).phase], ['nuit', 'aube', 'jour', 'crepuscule', 'nuit']);
   eq('transition continue : à mi-chemin entre lever et lever + 1 h, mélange aube → jour à 50 %', [at(8, 45).a, at(8, 45).b, Math.round(at(8, 45).t * 10) / 10], ['aube', 'jour', 0.5]);
+  // revue de René : jour du LIEU, pas date UTC. Pour chaque instant, le lever et le coucher rendus encadrent le midi solaire
+  // du jour qui contient l'instant (à moins de 12 h), et la nuit locale reste « nuit » (23 h – 2 h, 31/12 → 01/01, mars, octobre, été)
+  const places = [['Hossegor', 43.665, -1.444, 'Europe/Paris'], ['Supertubos', 39.345, -9.364, 'Europe/Lisbon'], ['Zurriola', 43.326, -1.973, 'Europe/Madrid']];
+  const local = (tz, y, mo, d, h) => { // instant de l'heure locale h (fuseau IANA) : recherche par pas d'1 h autour de l'UTC
+    for (let o = -3; o <= 3; o++) { const ms = Date.UTC(y, mo - 1, d, h - o); const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(ms); const g = k => +p.find(x => x.type === k).value; if (g('day') === d && g('hour') === h) return ms; }
+    return NaN; };
+  const bad = [];
+  for (const [n, la, lo, tz] of places) for (const [y, mo, d] of [[2026, 12, 31], [2027, 1, 1], [2026, 3, 29], [2026, 10, 25], [2026, 7, 15]]) for (const h of [23, 0, 1, 2, 12]) {
+    const ms = local(tz, y, mo, d, h); if (Number.isNaN(ms)) continue;   // heure qui n'existe pas (passage à l'heure d'été)
+    const s2 = sunTimes(ms, la, lo), mid = (s2.rise + s2.set) / 2;
+    const ph = ambianceAt(ms, s2.rise, s2.set).phase;
+    if (!(Math.abs(mid - ms) <= 12 * 36e5) || (h !== 12 && ph !== 'nuit') || (h === 12 && ph !== 'jour')) bad.push(`${n} ${d}/${mo} ${h} h`);
+  }
+  eq('soleil : jour du lieu (pas la date UTC) aux frontières de minuit, 31/12, passages d’heure, Portugal', bad, []);
   eq('carte sombre : nuit, et crépuscule après le coucher seulement', [darkMapAt(Date.UTC(2026, 10, 28, 16, 0), s.set, 'crepuscule'), darkMapAt(Date.UTC(2026, 10, 28, 16, 50), s.set, 'crepuscule'), darkMapAt(0, s.set, 'nuit')], [false, true, true]);
 }
 // ---------- reprise réseau d'une fiche (src/reload.ts) : mêmes demandes, réponses dans le désordre, panne partielle ----------

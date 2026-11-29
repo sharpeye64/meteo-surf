@@ -91,7 +91,7 @@ function FavCard({ s }: { s: SpotLite }) {
       {ref && (
         <View style={st.buoy}>
           <Beacon size={6} live={freshOf(ref.b) === 'live'} rings={0} dim={['old', 'off'].includes(freshOf(ref.b))} />
-          <Text style={st.bk} numberOfLines={1}>{ref.b.name}</Text>
+          <Text style={st.bk} numberOfLines={1}>{ref.isRef ? '' : 'Alt. '}{ref.b.name}</Text>
           <Text style={st.bv}>{fr(ref.b.hs)} m{perTxt(ref.b) ? ` · ${perTxt(ref.b)}` : ''}</Text>
           <Text style={st.ba} numberOfLines={1}>{ageTxt(ref.b.time)}</Text>
         </View>
