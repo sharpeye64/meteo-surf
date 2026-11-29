@@ -8,7 +8,7 @@ from pathlib import Path as _Path
 
 _OUT = _tempfile.mkdtemp(prefix="houlalah-test-")
 _os.environ["METEO_OUT_DIR"] = _OUT      # avant tout import de pipeline : config.OUT_DIR est lu à l'import
-_os.environ["METEO_TEST"] = "1"
+_os.environ["METEO_TEST"] = "true"
 _os.environ["METEO_CACHE_DIR"] = _tempfile.mkdtemp(prefix="houlalah-cache-")   # cache Open-Meteo du test, vide au départ (issue #7)
 _WEB = _Path(__file__).resolve().parent.parent / "web"
 # instantané de TOUT web/ (chemin, taille, date) : on détecte aussi un fichier AJOUTÉ, même si web/ ne contient au départ
