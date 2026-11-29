@@ -473,3 +473,36 @@ Aperçus validés par le porteur, avec ces ajustements : garder l'ambition du cr
 
 ### MapLibre
 Étude de faisabilité (sans migration) : [etude-maplibre.md](etude-maplibre.md).
+
+
+## 17. Qualité d'exécution après le test iPhone (29/11/2026, soir)
+
+Ocean Glass est validée définitivement. Le porteur demande de corriger les régressions, d'étudier sérieusement MapLibre, d'harmoniser les écrans sur la fiche bouée et d'ajouter de la vie sans gadget. Quatre commits distincts sur la PR #23 ; rien n'est fusionné.
+
+### Régressions (commit `37c7ae7`)
+- **Épingles rouges natives** : un repère masqué était rendu par une vue vide (ou transparente) dans un `Marker`, et iOS affiche alors l'épingle par défaut. Un repère masqué n'est plus rendu du tout.
+- **Bouées qui se chevauchent** : elles sont placées d'abord, entre elles, sans chevauchement : signature, puis pictogramme, puis petit pictogramme. En dernier recours, le petit pictogramme quand même : une bouée ne disparaît jamais.
+- **Prévisions illisibles à certains zooms** : une pastille « valeur seule » (couleur + valeur, 60 px) passe avant le simple point.
+- **Référence** : une mesure SANS HAUTEUR retirait la bouée des candidates. Le robot (`appdata.py`), le site et l'appli faisaient la même chose : la référence changeait alors en silence (Anglet transmet parfois sans hauteur). La bouée reste maintenant la référence, dite indisponible, et l'alternative est affichée et nommée.
+- **Marées de Zarautz** (spots sans port) : la courbe venait du modèle, mais aucune heure n'était annoncée (« — »). Pleines et basses mers estimées sur la courbe du modèle (parabole sur 3 heures), marquées « ≈ » et sans hauteur (niveau moyen du modèle, pas le zéro des cartes).
+- **Gascogne vérifiée** : relevé Météo-France de 17 h UTC publié 18 h heure de Paris, 41 min d'âge au contrôle, donc « en direct » (station horaire : en direct moins de 2 h). Pas d'erreur de fuseau. Ce qui peut dérouter : « en direct · il y a 2 h » pour une station horaire, à côté d'une bouée côtière « récente » après 1 h. C'est la règle commune des cadences, désormais dite en mots sur l'écran Bouées.
+- **Défilement et panneaux** : structure vérifiée dans le code (liste en premier enfant, en-tête collant, clavier de la recherche avec `automaticallyAdjustKeyboardInsets`), sans changement. À confirmer sur iPhone.
+
+### Carte : MapLibre (commit `bfb8fb5`)
+Étude complète et prototype : [etude-maplibre.md](etude-maplibre.md), [prototype-carte/](prototype-carte/index.html). Recommandation : MapLibre + style Houlalah, OpenFreeMap d'abord, puis PMTiles auto-hébergé avant les stores. Coût récurrent de 0 à quelques euros par mois. La migration n'est pas lancée : elle demande le compte Apple développeur et un development build. La version Expo Go reste intacte.
+
+### Harmonisation (commit `1c3d666`)
+- Frise de la fiche spot : mêmes codes couleur en teinte adoucie, couleur pleine sur l'heure choisie, bordure fine.
+- Ma côte : minuit en pointillé, graduations toutes les 6 h, « maint. » ; fondu du bandeau vers le fond.
+- Bouées : statut en mots, coloré, plus aucun texte tronqué.
+- Fiche bouée : courbe sur **48 h exactes** (24 h mesurées, 24 h prévues ; avant, du premier relevé à la fin de la prévision, jusqu'à 4 jours) ; source de la prévision dite (« prévu au spot La Grande Plage » ou « par le modèle à la bouée »).
+- Verre de la navigation plus transparent, ombres plus diffuses, ombre de la bulle active adoucie.
+
+### Micro-interactions (commit `cde0d25`)
+- Apparition douce des courbes quand leurs données arrivent.
+- Point « en direct » qui respire dans la mesure de la fiche spot, jamais dans un repère de carte.
+- Tout est coupé par « Réduire les animations ».
+- Proposé mais **pas fait**, à décider après les tests : animation de la sélection d'heure, transition partagée carte → fiche (demande une bibliothèque d'animations de navigation).
+
+### Tests
+`tsc` ; règles communes (appli, site, robot) avec les nouveaux cas (référence sans hauteur au VVF) ; heures (marées estimées) ; placement des bouées et des spots ; `test_offline`. Aperçu web au format iPhone, sur les données de production : fiche spot (clair et sombre), fiche bouée, Bouées, Ma côte. **La carte n'est vérifiable que sur iPhone.**

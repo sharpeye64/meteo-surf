@@ -8,6 +8,7 @@
 - **Appli, revue de René** : repères de carte sans animation, recapture ciblée des repères, mémo d'ambiance cohérent, jour solaire du lieu pour le lever et le coucher.
 - **Ocean Glass V2** : aperçus validés par le porteur puis implémentés dans Expo Go (pictogramme de bouée et priorité sur la carte, crépuscule, Ma côte avec courbes 48 h, mesure compacte sur la fiche spot, historique réel des bouées, petits défauts corrigés). Voir [appli-experience.md](appli-experience.md), section 16.
 - **Étude MapLibre** (sans migration) : bénéfices, contraintes, coûts, risques. Voir [etude-maplibre.md](etude-maplibre.md).
+- **Après le test iPhone (soir)** : épingles rouges supprimées, bouées sans chevauchement, valeurs de prévision lisibles à tous les zooms, référence conservée quand la mesure n'a pas de hauteur, marées estimées pour les spots sans port, frise affinée, courbe de la fiche bouée sur 48 h exactes, statuts des bouées en mots ; prototype MapLibre (jour, nuit, profondeurs). Voir [appli-experience.md](appli-experience.md), section 17.
 
 ## 28/11/2026
 

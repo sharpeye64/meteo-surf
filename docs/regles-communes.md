@@ -57,6 +57,7 @@ N, NNE, NE… NNO : `round(degrés / 22,5) mod 16`. C'est la direction **d'où**
 - **Bouée affichée** : la référence, avec son âge, tant qu'elle n'est pas indisponible (muette, heure illisible ou incohérente, plus de 48 h). Indisponible : l'alternative est affichée à sa place, **dite « alternative »**.
 - **Alternative dite en clair** : référence récente → une autre bouée EN DIRECT à 60 km au plus (« En direct aussi : Donostia ») ; référence ancienne → la plus fraîche selon l'ancienne chaîne ci-dessous. « Plus fraîche » s'entend selon l'état (cadence de chaque station), pas l'âge brut : au VVF, Anglet et Donostia avaient tous deux 1,7 h.
 - Conséquence voulue : dans les Landes, une référence de plus de 6 h reste affichée (avec l'alternative) au lieu de basculer.
+- **Mesure sans hauteur** (29/11, soir) : la bouée reste proposée et reste la référence ; elle est seulement inutilisable (site `pvUsable`, appli `usable`), donc remplacée par une alternative dite. Le robot garde ces bouées dans les données de l'appli (`appdata._buoys`, heure obligatoire).
 
 **Alternative : ancienne chaîne de choix**, dans cet ordre (site : `pickAuto` ; appli : `pickRef`). Les étapes 2 à 5 ne prennent que des bouées utilisables :
 1. **Sur le site**, le choix fait à la main, retenu par spot. Il est respecté même pour une bouée muette.
