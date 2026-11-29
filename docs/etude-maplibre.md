@@ -2,6 +2,53 @@
 
 29/11/2026, à la demande du porteur. **Étude seulement : aucune migration lancée.** Rien n'est fusionné avant ses tests iPhone et la revue de René.
 
+## Mise à jour du 29/11 (soir) : choix d'une solution et prototype
+
+Le porteur est prêt à sortir d'Expo Go si la carte monte vraiment en gamme. J'ai donc construit un **prototype qui tourne** : [prototype-carte/index.html](prototype-carte/index.html). Pour l'ouvrir : `python -m http.server 8090 --directory docs/prototype-carte`. Captures : `captures/maplibre/`.
+- **Moteur** : MapLibre GL JS. C'est le même moteur que `@maplibre/maplibre-react-native`, qui lit le **même style JSON** : ce qu'on voit dans le prototype est ce que l'appli afficherait.
+- **Données** :
+  - fond OpenFreeMap (OpenStreetMap) ;
+  - profondeurs Natural Earth, découpées sur la côte atlantique : 6 niveaux, environ 100 Ko en tout, livrables dans l'appli ;
+  - relief à partir de tuiles d'altitude ouvertes ;
+  - spots et bouées réels de houlalah.fr.
+- **Rendu** :
+  - de jour : terre sable et nacre, océan en nuances de bleu selon la profondeur (plateau, talus, plaine abyssale) ;
+  - de nuit : bleu profond et ardoise, un vrai style et pas une carte assombrie ;
+  - ni routes, ni points d'intérêt, ni frontières maritimes ;
+  - bouées dorées prioritaires, pictogramme toujours visible ;
+  - valeurs des spots dont les collisions sont gérées par la carte elle-même.
+- **Limite constatée** : Natural Earth ne dessine pas le Gouf de Capbreton, trop fin pour cette résolution. Il faut EMODnet (voir plus bas).
+
+### Fournisseurs de tuiles comparés
+| Solution | Coût récurrent | Licence | Maîtrise du style | Risque |
+|---|---|---|---|---|
+| **OpenFreeMap** (hébergé) | aucun, sans clé | données OSM (ODbL), schéma OpenMapTiles | totale (style JSON) | service bénévole, sans garantie de disponibilité |
+| **PMTiles auto-hébergé** (extrait côte atlantique, schéma Protomaps ou OpenMapTiles) | hébergement de fichiers (palier gratuit, ou quelques euros par mois) | ODbL | totale | un fichier à régénérer périodiquement ; un peu d'outillage |
+| MapTiler, Stadia | gratuit limité, puis abonnement | ODbL + conditions du fournisseur | élevée | clé et coût selon l'usage |
+| Mapbox | facturation à l'usage | SDK propriétaire | élevée | on quitte MapLibre, coût variable |
+
+- **Bathymétrie** :
+  - Natural Earth (domaine public) suffit pour l'ambiance au large ;
+  - **EMODnet Bathymetry** (CC-BY 4.0, environ 115 m) pour les détails côtiers (Gouf de Capbreton, canyons). À convertir une fois en isobathes vectorielles (PMTiles).
+- **Relief** : tuiles d'altitude ouvertes (ombrage natif de MapLibre), avec les attributions de leurs sources.
+
+### Recommandation
+**MapLibre + style Houlalah**, en deux temps :
+1. **Démarrer sur OpenFreeMap** : zéro coût, zéro clé, déjà utilisé par le site.
+2. **Avant la publication sur les stores**, passer à un **PMTiles auto-hébergé** de la côte atlantique, pour la garantie de service, le hors-connexion et la maîtrise des mises à jour.
+
+**Coûts récurrents** : 0 à quelques euros par mois d'hébergement, plus le compte Apple (99 $ par an, déjà prévu). Aucun abonnement de cartographie.
+
+**Performances** : 214 spots et 22 bouées en couches de symboles, c'est peu pour MapLibre. Les collisions natives (avec un ordre de priorité) remplaceraient le placement maison sur la carte. Plus de recapture d'images par repère, donc plus de réserve de René. La fluidité reste à mesurer sur l'iPhone.
+
+### Plan de migration, sans casser la version actuelle
+1. Ajouter `@maplibre/maplibre-react-native` (plugin Expo) et un profil EAS « development ».
+2. `MapScreen` choisit son moteur à l'exécution : **MapLibre dans la version installée, Apple Plans dans Expo Go** (détection par `expo-constants`). La version actuelle reste intacte et testable tant que la nouvelle n'est pas validée.
+3. Le style JSON du prototype devient `app/src/mapStyle.ts`. Les règles de fraîcheur, de référence et de priorité restent dans `src/rules.ts`, et leurs tests ne changent pas.
+4. **Accessibilité** : une liste VoiceOver des repères visibles (les symboles dessinés par la carte ne sont pas parcourables un à un).
+
+**Prérequis côté porteur** : le compte Apple développeur et un compte Expo pour EAS. Je ne peux pas produire une version iOS installable depuis ce PC (Windows, sans compte Apple). Le code de la migration peut être préparé, mais il ne sera vérifiable que sur l'iPhone.
+
 ## Le constat
 Aujourd'hui la carte est Apple Plans, via `react-native-maps` dans Expo Go. Ce fond ne se personnalise pas : ni la couleur de l'océan, ni le relief, ni les libellés. L'ambiance Ocean Glass passe donc par trois moyens :
 - un voile posé par-dessus la carte ;
