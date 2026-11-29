@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import Arrow from './Arrow';
 import { ageTxt, freshOf, fr, loadSheetShared, perTxt, refBuoy, regionName, sector, Sheet, SpotLite, WIND_WORD, windCat } from './data';
-import { Band, BuoyBadge, Glass, OG, useAmbiance } from './ocean';
+import { Appear, Band, BuoyBadge, Glass, OG, useAmbiance } from './ocean';
 import { valueAt } from './series';
 import Stamp from './Stamp';
 import { useData, useMinute } from './store';
@@ -134,7 +134,7 @@ function Strip({ s }: { s: SpotLite }) {
   const lo = vals.length ? Math.min(...vals) : null, hi = vals.length ? Math.max(...vals) : null;
   return (
     <View accessibilityLabel={hi != null ? `48 prochaines heures : houle de ${fr(lo)} à ${fr(hi)} mètre` : 'Prévision 48 h indisponible'}>
-      {(
+      <Appear>
         <Svg width="100%" height={CH} viewBox={`0 0 ${W} ${CH}`} preserveAspectRatio="none">
           <Defs><LinearGradient id={`f${s.slug}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={OG.ocean} stopOpacity={0.32} /><Stop offset="1" stopColor={OG.ocean} stopOpacity={0.02} /></LinearGradient></Defs>
           {nights.map(([a, b], i) => <Rect key={i} x={a} y={0} width={b - a} height={CH} fill={isDark() ? '#000000' : C.ink} opacity={isDark() ? 0.22 : 0.045} />)}
@@ -147,9 +147,10 @@ function Strip({ s }: { s: SpotLite }) {
           {!!line && <Path d={line} fill="none" stroke={isDark() ? '#7cc0e0' : OG.oceanDeep} strokeWidth={2} strokeLinecap="round" />}
           <SvgText x={w - 2} y={y(2) - 3} fontSize={8.5} fontFamily={F.tB} fill={C.ink3} textAnchor="end">2 m</SvgText>
         </Svg>
-      )}
+      </Appear>
       <View style={st.hrs}>
-        <Text style={[st.hr, st.hrNow, { left: 0 }]}>maint.</Text>
+        {/* « maint. » seulement s'il ne touche pas le premier repère (minuit tout proche) */}
+        {!pts.some(p => p.k > 2 && p.k <= 7 && p.p.h % 6 === 0) && <Text style={[st.hr, st.hrNow, { left: 0 }]}>maint.</Text>}
         {pts.filter(p => p.k > 2 && p.k < 48 && p.p.h % 6 === 0).map(p => (
           <Text key={p.k} style={[st.hr, { left: pct(p.k) }, p.p.h === 0 && st.hrDay]}>{p.p.h === 0 ? J[p.p.wd] : `${p.p.h} h`}</Text>
         ))}

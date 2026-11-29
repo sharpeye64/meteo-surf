@@ -7,7 +7,7 @@ import { useReloaded } from './useReloaded';
 import { hhIn, tMs } from './time';
 import Info from './Info';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ABYSS_GRADIENT, BuoyBadge, OG, SHADOW } from './ocean';
+import { ABYSS_GRADIENT, Appear, BuoyBadge, OG, SHADOW } from './ocean';
 import { Blink } from './Live';
 import { useMinute } from './store';
 import { useBarSpace } from './TabBar';
@@ -45,7 +45,7 @@ function History({ slug }: { slug: string }) {
   const d = pts.map((o, i) => `${i && o.t - pts[i - 1].t <= 3 * 36e5 ? 'L' : 'M'}${x(o.t).toFixed(1)},${y(o.hs).toFixed(1)}`).join(' ');
   const last = pts[pts.length - 1];
   return (
-    <View style={{ marginTop: 8 }} accessibilityLabel={`Relevés des 24 dernières heures : de ${fr(lo)} à ${fr(hi)} mètre`}>
+    <Appear style={{ marginTop: 8 }}><View accessibilityLabel={`Relevés des 24 dernières heures : de ${fr(lo)} à ${fr(hi)} mètre`}>
       {(
         <Svg width="100%" height={H} viewBox={`0 0 ${w} ${H}`} preserveAspectRatio="none">
           <Path d={d} stroke={OG.gold} strokeWidth={1.8} fill="none" strokeLinejoin="round" strokeLinecap="round" />
@@ -55,7 +55,7 @@ function History({ slug }: { slug: string }) {
         </Svg>
       )}
       <Text style={st.histT}>24 h de relevés réels</Text>
-    </View>
+    </View></Appear>
   );
 }
 

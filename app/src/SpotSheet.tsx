@@ -250,7 +250,7 @@ function RefBuoy({ r }: { r: NonNullable<ReturnType<typeof refBuoy>> }) {
           <Text style={st.buoyK} numberOfLines={1}>{isRef ? b.name : `Alternative · ${b.name}`} · {Math.round(km)} km</Text>
           <Text style={st.buoyV} numberOfLines={1}>{fr(b.hs)} m{perTxt(b) ? ` · ${perTxt(b)}` : ''}{b.dir != null ? ` · ${sector(b.dir)}` : ''}</Text>
         </View>
-        <Text style={st.buoyA}>{f === 'live' && <Text style={{ color: OG.live }}>● </Text>}{ageTxt(b.time)}  ›</Text>
+        <View style={st.buoyAge}>{f === 'live' && <Blink size={6} />}<Text style={st.buoyA}>{ageTxt(b.time)}  ›</Text></View>
       </Pressable>
       {!isRef && <Text style={st.buoyF}>Référence {ref.b.name} indisponible · {ref.b.silent ? `pas de mesure depuis ${dayTxt(ref.b.time)}` : ageTxt(ref.b.time)}</Text>}
       {alt && (
@@ -349,6 +349,7 @@ const st = themed(() => StyleSheet.create({
   buoyK: { fontFamily: F.tX, fontSize: 10, letterSpacing: 0.8, color: OG.onAbyss2, textTransform: 'uppercase' },
   buoyV: { fontFamily: F.num, fontSize: 14, color: OG.gold, letterSpacing: -0.4, marginTop: 1 },
   buoyA: { fontFamily: F.tB, fontSize: 11.5, color: OG.onAbyss2 },
+  buoyAge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   noBuoy: { marginHorizontal: 18, marginTop: -14, marginBottom: 14, fontFamily: F.t, fontSize: 12.5, color: OG.onAbyss2 },
   buoyF: { fontFamily: F.t, fontSize: 12, color: OG.onAbyss2, marginTop: 2, marginBottom: 4, marginLeft: 47 },
 }));

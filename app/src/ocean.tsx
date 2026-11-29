@@ -167,6 +167,18 @@ export function SunGlow({ east }: { east: boolean }) {
   );
 }
 
+/** Apparition douce (0,26 s, opacité + 6 px) d'un contenu qui arrive avec ses données (courbes) : signale que c'est prêt,
+ *  sans spectacle. Rien si iOS demande de réduire les animations. Pilote natif : aucun coût pour le fil JavaScript. */
+export function Appear({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { reduceMotion } = useData();
+  const v = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) { v.setValue(1); return; }
+    Animated.timing(v, { toValue: 1, duration: MOTION.base, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [v, reduceMotion]);
+  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>{children}</Animated.View>;
+}
+
 /** Pictogramme de bouée (V2) : coque, bande, mât, feu, ligne d'eau. Or = mesure réelle ; `off` : contour gris. */
 export function BuoyGlyph({ size = 20, off }: { size?: number; off?: boolean }) {
   const g = off ? '#a9b4b9' : OG.gold;
