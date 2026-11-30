@@ -9,7 +9,7 @@ import Info from './Info';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ABYSS_GRADIENT, Appear, BuoyBadge, OG, SHADOW } from './ocean';
 import { Blink } from './Live';
-import { useMinute } from './store';
+import { useData, useMinute } from './store';
 import { useBarSpace } from './TabBar';
 import { C, F, themed } from './theme';
 
@@ -172,6 +172,7 @@ export function BuoyList({ index, favs, onOpen }: { index: Index; favs: string[]
 export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => void; onSpot: (slug: string) => void }) {
   const pad = 40;   // panneau natif : pas de barre d'onglets dessous
   useMinute();
+  const run = useData().index?.forecast_fetched;   // instant de la prévision publiée (dit sous la courbe, revue de René)
   const { data: d, offline, err } = useReloaded<BuoySheet>(loadBuoy, buoy.slug);   // redemandée au retour (reprise réseau)
   const L = d?.latest, f = d && L ? freshOf({ id: d.id, lim: d.lim, time: L.time, silent: d.silent, hs: L.hs }) : 'off', live = f === 'live';
 
@@ -215,7 +216,11 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
               <View style={st.legI}><View style={[st.legL, { backgroundColor: C.measure }]} /><Text style={st.legS}>mesuré à la bouée (m)</Text></View>
               {/* la source de la prévision est dite : modèle au point de la bouée, ou prévision du spot le plus proche */}
               <View style={[st.legI, { flexShrink: 1 }]}><View style={[st.legL, { backgroundColor: C.ink, opacity: 0.75 }]} /><Text style={st.legS}>{srcWords(d.model_src)}</Text></View>
-              <Info lines={[`Prévu : ${d.model_src}.`, 'C’est la prévision publiée aujourd’hui, pas celle faite avant chaque mesure.']} />
+              <Info lines={[`Prévu : ${d.model_src}${run ? `, prévision récupérée ${dayTxt(run)} à ${run.slice(11, 16).replace(':', ' h ')}` : ''}.`,
+                'Le trait pâle avant « maintenant » est CETTE prévision appliquée aux heures passées, pour comparer avec la mesure. Ce n’est pas une prévision archivée, faite avant chaque mesure.']} />
+            </View>
+            <View style={st.legRow}>
+              <View style={[st.legI, { flexShrink: 1 }]}><View style={[st.legL, { backgroundColor: C.ink, opacity: 0.3 }]} /><Text style={st.legS}>même prévision, heures passées (pas une archive)</Text></View>
             </View>
           </View>
 

@@ -15,7 +15,7 @@ export type SpotLite = { name: string; slug: string; region: string; commune?: s
 export type Buoy = { id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; large?: boolean; silent?: boolean; kind?: 'gascogne' | 'coast' | 'offshore'; lim?: number; time: string; hs: number | null; tp?: number | null; tm?: number | null; dir?: number | null; sst?: number | null };
 /** Période d'une bouée : la période pic si elle est mesurée, sinon la période MOYENNE (Gascogne, Météo-France), dite comme telle. */
 export const perTxt = (b: { tp?: number | null; tm?: number | null }) => (b.tp ? `${Math.round(b.tp)} s` : b.tm ? `${Math.round(b.tm)} s moy.` : '');
-export type Index = { v: number; generated: string; spots: SpotLite[]; buoys: Buoy[] };
+export type Index = { v: number; generated: string; forecast_fetched?: string; spots: SpotLite[]; buoys: Buoy[] };
 export type Obs = { t: string; hs: number | null; tp?: number | null; dir?: number | null; hmax?: number | null; sst?: number | null };
 export type BuoySheet = {
   id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; lim?: number; silent?: boolean;
