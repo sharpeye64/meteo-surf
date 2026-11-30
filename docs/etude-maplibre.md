@@ -16,6 +16,45 @@
   - préparer EMODnet pour le Gouf de Capbreton ;
   - passer au PMTiles auto-hébergé avant les stores.
 
+## Revue de René du 30/11 : parité avant tout
+- **Un seul placement pour les deux moteurs.** `MapScreen` calcule regroupements, pastilles, priorités et masquage sous les commandes (`src/density.ts`), puis rend les MÊMES repères (`SpotMark`, `ClusterMark`, `BuoyMark`) :
+  - avec Apple Plans, via `react-native-maps` ;
+  - avec MapLibre, via `HoulalahMap.Pin` (de vraies vues, accessibles à VoiceOver).
+
+  Ce que ça règle :
+  - les regroupements régionaux au zoom large ;
+  - hauteur, période et direction ; vent et orientation ;
+  - les zones réservées, que `contentInset` ne masquait pas ;
+  - l'anticollision des bouées et la priorité réelle entre bouées et spots ;
+  - les étiquettes de bouées, qu'on peut maintenant toucher.
+
+  `symbol-sort-key` et la couche d'étiquettes sont supprimés. Seuls les spots réduits à un point sont dessinés par la carte (calque `dots`).
+- **Cibles de toucher.** Le filet de secours (`tapMap`) ouvre le repère le plus proche : rayon de 24 px pour un spot (48 pt de diamètre), 30 px pour une bouée.
+  - Il est différé de 80 ms : si le repère lui-même a reçu le toucher, il s'efface.
+  - Il ignore les repères masqués, pour les deux moteurs.
+- **Position de l'utilisateur** : `NativeUserLocation` après « Me localiser ».
+- **Vue satellite** : l'arbitrage est explicite. Il n'y a pas de source satellite libre pour MapLibre, donc le bouton satellite repasse sur Apple Plans (vue hybride), avec les mêmes repères. Rien n'est retiré.
+- **Isolation** : MapLibre n'est chargé ni sur le web ni dans Expo Go (`Platform.OS` et `executionEnvironment`), et un test le vérifie. Une version installée sans le module natif n'est pas prévue : le development build l'embarque toujours.
+- **Fiche bouée** : le trait pâle est dit pour ce qu'il est : « même prévision, heures passées (pas une archive) ». L'info-bulle donne la source, le lieu et l'heure de récupération de la prévision.
+
+### Dépendances distantes de la carte MapLibre (bêta)
+| Élément | Source | Attribution | Si elle ne répond pas |
+|---|---|---|---|
+| Fond vectoriel | `tiles.openfreemap.org/planet` (OpenStreetMap) | © OpenStreetMap · OpenFreeMap | bandeau « Fond de carte indisponible », repères toujours là |
+| Polices des libellés | `tiles.openfreemap.org/fonts` | (même service) | libellés de villes absents |
+| Relief | `s3.amazonaws.com/elevation-tiles-prod` (tuiles Mapzen, AWS Open Data) | Relief : Mapzen terrain tiles | pas d'ombrage, le reste s'affiche |
+| Profondeurs | Natural Earth, **embarqué dans l'appli** | Profondeurs : Natural Earth | toujours disponible |
+
+- **Cache** : seulement le cache automatique de MapLibre (tuiles déjà vues).
+- **Aucune promesse hors connexion, aucune garantie de service** : OpenFreeMap est un service bénévole, et les tuiles Mapzen sont des données ouvertes sans engagement.
+- **PMTiles auto-hébergé** : à prouver en natif (lecture `pmtiles://` par MapLibre iOS) avant de l'annoncer.
+
+**Ordre de travail** :
+1. le development build ;
+2. les tests natifs sur l'iPhone ;
+3. la parité, confirmée sur l'appareil ;
+4. seulement ensuite l'hébergement des tuiles et la bathymétrie EMODnet.
+
 ### Construire la version installée (à faire par le porteur, une fois)
 1. Créer le compte Apple développeur (99 $ par an) et un compte Expo (gratuit).
 2. Dans `app/` : `npx eas-cli@latest login`.

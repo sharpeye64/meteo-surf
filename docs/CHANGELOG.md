@@ -4,6 +4,7 @@
 
 ## 30/11/2026
 
+- **Revue de René** (PR #23, non fusionnée) : carte MapLibre à parité avec Apple Plans (même placement, mêmes repères accessibles, position, satellite via Apple Plans), filet de toucher sans repère masqué, MapLibre jamais chargé sur le web ; courbe pâle de la fiche bouée dite « même prévision, heures passées » ; inventaire des dépendances distantes ([etude-maplibre.md](etude-maplibre.md)).
 - **Appli** (PR #23, non fusionnée) :
   - une seule recherche à la fois (écrans singuliers dans la pile, cause racine de l'empilement) ;
   - repères tenus hors des zones réservées ;
