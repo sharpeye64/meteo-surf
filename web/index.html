@@ -4389,7 +4389,7 @@ function relUpdate_v1(h,ag){
 /* Bouées abritées : elles ne valent que pour les spots listés (même règle que pipeline/config.py : BUOY_ONLY). */
 const BUOY_ONLY={'Saint-Jean-de-Luz':['Sainte Barbe']};
 function nearestCoast(s){
-  const c=(state.coast||[]).filter(b=>b.latest&&b.latest.hs!=null&&(!BUOY_ONLY[b.name]||BUOY_ONLY[b.name].includes(s.name))); if(!c.length) return null;
+  const c=(state.coast||[]).filter(b=>b.latest&&(!BUOY_ONLY[b.name]||BUOY_ONLY[b.name].includes(s.name))); if(!c.length) return null;
   /* Une bouée côtière à plus de 130 km n'a plus de lien avec le spot : on ne la propose pas. */
   const best=c.map(b=>({b,km:hav(s,b)})).sort((x,y)=>x.km-y.km)[0];
   return best.km>130?null:best;
@@ -4432,14 +4432,14 @@ function whyText(view,T){
 }
 function buoyChoices(s){
   const out=[], g=state.gascogne;
-  if(g&&g.latest&&g.latest.hs!=null&&hav(s,g)<450) out.push({key:'gascogne',name:'Gascogne',sub:`au large, à ${Math.round(hav(s,g))} km du spot`,kind:'large',L:g.latest,obs:g.obs||[],model:g.model||[],km:hav(s,g),Tm:g.period_used||null});
-  (state.offshore||[]).forEach(o=>{ if(o.latest&&o.latest.hs!=null){ const km=hav(s,o);
+  if(g&&g.latest&&hav(s,g)<450) out.push({key:'gascogne',name:'Gascogne',sub:`au large, à ${Math.round(hav(s,g))} km du spot`,kind:'large',L:g.latest,obs:g.obs||[],model:g.model||[],km:hav(s,g),Tm:g.period_used||null});
+  (state.offshore||[]).forEach(o=>{ if(o.latest){   /* sans hauteur : proposée mais inutilisable (pvUsable), la référence ne change pas */ const km=hav(s,o);
     if(o.id==='donostia'&&km>80) return;
     if(km>300||(/côte/.test(o.sub||'')&&km>130)) return;
     out.push({key:o.id,name:o.name,sub:`${o.sub}, à ${Math.round(km)} km du spot`,kind:'large',L:o.latest,obs:o.obs||[],model:o.model||[],km,Tm:null,silent:!!o.silent}); } });
   const coastEntry=(b,km)=>({key:b.id,name:b.name,sub:`à ${Math.round(km)} km du spot`,kind:'coast',L:b.latest,obs:b.obs||[],model:null,km,Tm:null,silent:!!b.silent});
   const c=nearestCoast(s); if(c) out.push(coastEntry(c.b,c.km));
-  if(s.region==='Landes'){ const cf=(state.coast||[]).find(x=>x.name==='Cap Ferret'&&x.latest&&x.latest.hs!=null), k=cf&&hav(s,cf);   /* nord des Landes : Cap Ferret toujours proposée */
+  if(s.region==='Landes'){ const cf=(state.coast||[]).find(x=>x.name==='Cap Ferret'&&x.latest), k=cf&&hav(s,cf);   /* nord des Landes : Cap Ferret toujours proposée */
     if(cf&&k<=LANDES_CF_KM&&!out.some(o=>o.key===cf.id)) out.push(coastEntry(cf,k)); }
   out.forEach(o=>{ o.pref=prefRank(s,o); });
   out.sort((x,y)=>x.km-y.km);
@@ -4465,6 +4465,22 @@ function pickBuoy(list){
   if(!list.length) return null;
   let want=state.radarView[list.spot]; if(want==='large') want='gascogne'; else if(want==='cote'){ const c=list.find(o=>o.kind==='coast'); want=c&&c.key; }
   const mine=list.find(o=>o.key===want); if(mine) return mine;   /* choix fait à la main : respecté, même pour une bouée muette */
+  return buoyRef(list).shown;
+}
+/* Référence PERMANENTE (V2, 29/11/2026 ; appli : refOf + pickRefAlt dans app/src/rules.ts) : Landes (D9), sinon la plus proche ;
+   jamais remplacée en silence. Alternative : si la référence est récente, une autre EN DIRECT à 60 km au plus ; si elle est
+   ancienne, la plus fraîche selon l'ancienne chaîne ; si elle est indisponible, l'alternative est affichée à sa place. */
+function buoyRef(list){
+  const ref=list.filter(o=>o.pref!=null).sort((x,y)=>x.pref-y.pref)[0]||list[0]||null;
+  if(!ref) return {ref:null,alt:null,shown:null};
+  const st=pvUsable(ref)?pvFresh(ref.ageH,ref.L.time,ref.key).c:'off';
+  if(st==='live') return {ref,alt:null,shown:ref};
+  let alt=pickAuto(list.filter(o=>o!==ref));
+  if(alt&&st!=='off'){ const live=pvUsable(alt)&&alt.km<=60&&pvFresh(alt.ageH,alt.L.time,alt.key).c==='live';   /* état selon la cadence, pas l'âge brut */
+    if(st==='recent'?!live:!(pvUsable(alt)&&(live||alt.ageH<ref.ageH))) alt=null; }
+  return {ref,alt,shown:st==='off'?(alt||pickAuto([ref])):ref};
+}
+function pickAuto(list){
   const ok=list.filter(pvUsable);
   const pf=ok.filter(o=>o.pref!=null&&o.ageH<6).sort((x,y)=>x.pref-y.pref)[0]; if(pf) return pf;
   const live=ok.filter(o=>o.km<=60&&pvFresh(o.ageH,o.L.time,o.key).c==='live').sort((x,y)=>x.km-y.km)[0]; if(live) return live;
@@ -5205,7 +5221,7 @@ function pvBuoyChart(obs,fc,label){
     <div class="pv-bx"><span>−${span} h</span><span>−${Math.round(span/2)} h</span><span>${last.t.slice(11,16).replace(':','h')}</span></div>`;
 }
 function radarHtml(s){
-  const list=buoyChoices(s), cur=pickBuoy(list); if(!cur) return '';
+  const list=buoyChoices(s), cur=pickBuoy(list), R=buoyRef(list); if(!cur) return '';
   const L=cur.L, Tm=(!L.tp&&cur.Tm)?cur.Tm:null;
   let obs=cur.obs, fc, fLabel;
   if(cur.kind==='coast'){
@@ -5223,7 +5239,9 @@ function radarHtml(s){
     <div class="pv-goldc">
       <div class="pv-gl">
         <div class="pv-gk">${pvI('buoy')}<span>Bouée ${cur.name}</span>${pvFreshHtml(cur.ageH,L.time,cur.key)}</div>
-        <p class="pv-gsub">${pvI('pin')}${cur.kind==='coast'?'Bouée côtière':'Bouée du large'} · ${cur.sub.replace(/^au large, /,'')}</p>
+        <p class="pv-gsub">${pvI('pin')}${cur.kind==='coast'?'Bouée côtière':'Bouée du large'} · ${cur.sub.replace(/^au large, /,'')}</p>${R.ref&&cur===R.shown&&cur!==R.ref?`
+        <p class="pv-gsub">Alternative : bouée de référence ${R.ref.name} indisponible (${pvFresh(R.ref.ageH,R.ref.L.time,R.ref.key).t})</p>`:''}${R.alt&&cur===R.ref?`
+        <p class="pv-gsub">${pvFresh(R.alt.ageH,R.alt.L.time,R.alt.key).c==='live'?'En direct aussi':'Plus récente'} : ${R.alt.name} ${fmt(R.alt.L.hs)} m, ${pvFresh(R.alt.ageH,R.alt.L.time,R.alt.key).t.toLowerCase()}, à ${Math.round(R.alt.km)} km</p>`:''}
         <div class="pv-gv">${fmt(L.hs)}<small>m</small></div>
         <dl class="pv-gsts">${st('period',L.tp?'Période':'Période est.',per!=null?pvNum((L.tp?'':'≈ ')+per,'s'):'—')}${st('dir','Direction',L.dir!=null?pvDir(L.dir):'—')}${st('temp','Eau',L.sst!=null?pvNum(fmt(L.sst),'°C'):'—')}</dl>
         <p class="pv-gn">Hauteur de la houle ${cur.kind==='coast'?'à la bouée, près de la côte':'au large'} : ce n’est pas la taille des vagues sur le spot.</p>
@@ -5381,7 +5399,7 @@ const pvLim=key=>/^0\d{4}$/.test(String(key||''))?1:2;
 /* bouée signalée muette par le robot (issue #4) : reconnue par son identifiant partout (choix, panneau, carte, survol) */
 const pvSilent=key=>key!=null&&[...(state.coast||[]),...(state.offshore||[])].some(b=>String(b.id)===String(key)&&b.silent);
 /* bouée utilisable pour un choix automatique : ni muette, ni heure illisible, ni datée de plus de 15 min dans le futur */
-const pvUsable=o=>!o.silent&&!pvSilent(o.key)&&Number.isFinite(o.ageH)&&o.ageH>=-0.25;
+const pvUsable=o=>!!(o.L&&o.L.hs!=null)&&!o.silent&&!pvSilent(o.key)&&Number.isFinite(o.ageH)&&o.ageH>=-0.25;
 function pvFresh(ageH,t,key){
   /* règle commune site / appli / robot (issue #4) : tolérance d'horloge de 15 min ; au-delà, heure incohérente = indisponible */
   if(!Number.isFinite(ageH)) return {c:'off',t:'heure inconnue'};

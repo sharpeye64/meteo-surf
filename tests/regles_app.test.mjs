@@ -2,10 +2,12 @@
 //   node tests/regles_app.test.mjs        (Node ≥ 23 : lit le .ts)
 // Les mêmes cas sont joués sur le site (tests/regles_site.test.js) et le robot (tests/test_regles.py).
 import { readFileSync } from 'node:fs';
-import { ageWords, candidates, freshState, liveLim, pickRef, sector, windCat } from '../app/src/rules.ts';
+import { ageWords, candidates, freshState, liveLim, pickRefAlt, sector, windCat } from '../app/src/rules.ts';
 import { createReloader } from '../app/src/reload.ts';
 import { createCachedLoader } from '../app/src/cache.ts';
 import { resolveSel } from '../app/src/selection.ts';
+import { bucketOf, clusters, levelOf, place, screenRect, underControls } from '../app/src/density.ts';
+import { ambianceAt, darkMapAt, sunTimes } from '../app/src/ambiance.ts';
 
 const C = JSON.parse(readFileSync(new URL('./regles_communes.json', import.meta.url), 'utf8'));
 let fails = 0;
@@ -24,9 +26,89 @@ export function pool(ages) {
   });
 }
 for (const p of C.pick) {
-  const list = candidates(p.spot, pool(p.ages)), r = pickRef(list);
+  const list = candidates(p.spot, pool(p.ages)), R = pickRefAlt(list), r = R.shown;
   eq(`bouée : ${p.case}`, r ? r.b.id : null, p.want);
+  if ('ref' in p) eq(`  référence : ${p.case}`, R.ref ? R.ref.b.id : null, p.ref);
+  if ('alt' in p) eq(`  alternative : ${p.case}`, R.alt ? R.alt.b.id : null, p.alt);
   if (p.cands) eq(`  candidates : ${p.case}`, list.map(o => o.b.id).sort(), [...p.cands].sort());
+}
+
+// ---------- densité de la carte (src/density.ts) : niveaux, hystérésis, collisions, regroupements ----------
+eq('carte : niveaux loin / milieu / près', [levelOf(9), levelOf(1.5), levelOf(0.3)], ['far', 'mid', 'near']);
+eq('carte : hystérésis aux seuils (pas d’aller-retour)', [levelOf(3.0, 'far'), levelOf(3.4, 'mid'), levelOf(0.75, 'near'), levelOf(0.65, 'mid')], ['far', 'mid', 'near', 'mid']);
+eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucketOf(1.2, 0), bucketOf(1.6, 0)], [0, 0, 1]);
+{
+  // trois spots d'Hossegor à 300 m : à l'échelle « milieu » une seule pastille, les autres en points ; plus près, toutes
+  const it = (id, lat, prio) => ({ id, lat, lon: -1.44, prio, sizes: [{ w: 92, h: 32 }] });
+  const hs = [it('a', 43.665, 3), it('b', 43.668, 2), it('c', 43.671, 1)];
+  eq('carte : collisions à l’échelle large → la priorité gagne', place(hs, 393 / 1.5), { a: 0, b: -1, c: -1 });
+  eq('carte : collisions à l’échelle proche → toutes placées', place(hs, 393 / 0.01), { a: 0, b: 0, c: 0 });
+  eq('carte : un obstacle (point de bouée) écarte la pastille', place([it('a', 43.665, 3)], 393 / 1.5, 3, [{ id: 'b', lat: 43.665, lon: -1.44, prio: 0, sizes: [{ w: 16, h: 16 }] }]), { a: -1 });
+  const two = [{ id: 'x', lat: 43.665, lon: -1.44, prio: 2, sizes: [{ w: 92, h: 32 }] }, { id: 'y', lat: 43.6656, lon: -1.44, prio: 1, sizes: [{ w: 120, h: 44 }, { w: 30, h: 14, dy: 40 }] }];
+  eq('carte : repli sur la taille suivante', place(two, 393 / 0.5), { x: 0, y: 1 });
+  const cl = clusters([{ region: 'Landes', lat: 44, lon: -1.3, hs: 1 }, { region: 'Landes', lat: 43.7, lon: -1.4, hs: 2 }, { region: 'Landes', lat: 43.85, lon: -1.35, hs: null }], s => s.hs);
+  eq('carte : regroupement par région (spot central, fourchette, nombre)', cl.map(c => [c.region, c.lat, c.n, c.min, c.max]), [['Landes', 43.85, 3, 1, 2]]);
+  const R = { latitude: 44, longitude: -2, latitudeDelta: 2, longitudeDelta: 2 }, W = 400, H = 800;
+  const mid = screenRect(44, -2, { w: 20, h: 10 }, R, W, H);
+  eq('carte : position à l’écran (Mercator : centre un peu sous le milieu)', mid.map(Math.round), [190, 398, 210, 408]);
+  const top = screenRect(44.98, -2, { w: 90, h: 30 }, R, W, H), zones = [[0, 0, W, 110], [0, H - 140, W, H]];
+  eq('carte : pastille sous la recherche / au centre / sous les barres', [underControls(top, zones), underControls(mid, zones), underControls(screenRect(43.03, -2, { w: 90, h: 30 }, R, W, H), zones)], [true, false, true]);
+  // regroupements et bouées ensemble : une bouée posée sur une région n'est pas dessinée à cette échelle
+  const far = place([{ id: 'Landes', lat: 43.9, lon: -1.4, prio: 25, sizes: [{ w: 132, h: 46 }] }, { id: 'b:anglet', lat: 43.53, lon: -1.61, prio: -1, sizes: [{ w: 18, h: 18 }] }, { id: 'b:large', lat: 45, lon: -5, prio: -1, sizes: [{ w: 18, h: 18 }] }], 393 / 9.5, 4);
+  eq('carte (loin) : bouée sous un regroupement masquée, bouée au large gardée', [far['Landes'], far['b:anglet'], far['b:large']], [0, -1, 0]);
+}
+
+// ---------- carte V2 (retour iPhone du 29/11) : bouées d'abord, sans se chevaucher ; un spot garde une valeur lisible ----------
+{
+  const SIG = { w: 150, h: 40, dx: 55 }, DOT = { w: 34, h: 34 }, SMALL = { w: 22, h: 22 }, PILL = { w: 108, h: 32 }, MINI = { w: 60, h: 26 };
+  // Anglet, une bouée à 4 km au nord et un spot à 300 m, à l'échelle « près »
+  const at = place([
+    { id: 'b:anglet', lat: 43.532, lon: -1.615, prio: 3001, sizes: [SIG, DOT, SMALL] },
+    { id: 'b:voisine', lat: 43.568, lon: -1.615, prio: 3000, sizes: [SIG, DOT, SMALL] },
+    { id: 's:spot', lat: 43.532, lon: -1.6113, prio: 2.2, sizes: [PILL, MINI] },
+  ], 393 / 0.4, 3);
+  eq('carte V2 : deux bouées proches gardent chacune leur étiquette, le spot collé à la bouée lui cède la place', [at['b:anglet'], at['b:voisine'], at['s:spot']], [0, 0, -1]);
+  const at2 = place([{ id: 's:a', lat: 43.5, lon: -1.5, prio: 2, sizes: [PILL, MINI] }, { id: 's:b', lat: 43.5, lon: -1.4033, prio: 1, sizes: [PILL, MINI] }], 393 / 0.4, 3);
+  eq('carte V2 : spot sans place pour sa pastille → valeur seule plutôt qu’un point', at2, { 's:a': 0, 's:b': 1 });
+}
+// ---------- panneaux singuliers (régression du 30/11 : la recherche s'empilait à chaque appui) ----------
+{
+  const lay = readFileSync(new URL('../app/src/app/_layout.tsx', import.meta.url), 'utf8');
+  const singular = n => lay.includes(`<Stack.Screen name="${n}" dangerouslySingular`);
+  eq('navigation : recherche, fiches spot et bouée, comparateur déclarés singuliers', ['recherche', 'spot/[slug]', 'bouee/[slug]', 'comparer'].map(singular), [true, true, true, true]);
+}
+// ---------- parité des deux moteurs de carte (revue de René, 30/11) ----------
+{
+  const ms = readFileSync(new URL('../app/src/MapScreen.tsx', import.meta.url), 'utf8');
+  const hm = readFileSync(new URL('../app/src/HoulalahMap.tsx', import.meta.url), 'utf8');
+  eq('carte : MapLibre jamais chargé sur le web ni dans Expo Go', /Platform\.OS !== 'web' && Constants\.executionEnvironment !== ExecutionEnvironment\.StoreClient/.test(ms), true);
+  eq('carte : le filet de secours ignore les repères masqués', ms.includes("!isMasked.has(`b:${b.id}`)) look(") && ms.includes("!isMasked.has(`s:${s.slug}`)) look("), true);
+  eq('carte : MapLibre ne décide d\'aucune collision (placement commun de density.ts)', /symbol-sort-key|text-field/.test(hm), false);
+  eq('carte : mêmes repères pour les deux moteurs (Pin)', ['<SpotMark', '<ClusterMark', '<BuoyMark'].every(t => ms.includes(`${t} key=`) && ms.split(`${t} key=`)[1].slice(0, 60).includes('Pin={Pin}')), true);
+}
+// ---------- ambiances Ocean Glass (src/ambiance.ts) : soleil calculé, phases, transitions continues ----------
+{
+  const s = sunTimes(Date.UTC(2026, 10, 28, 12), 43.665, -1.444);   // Hossegor, publié par la fiche : 8 h 15 / 17 h 31
+  const near = (ms, h, m) => Math.abs(ms - Date.UTC(2026, 10, 28, h - 1, m)) <= 3 * 6e4;
+  eq('soleil calculé à ±3 min des heures publiées (Hossegor 28/11)', [near(s.rise, 8, 15), near(s.set, 17, 31)], [true, true]);
+  const at = (h, m = 0) => ambianceAt(Date.UTC(2026, 10, 28, h - 1, m), s.rise, s.set);
+  eq('ambiances : nuit 6 h, aube 8 h 15, jour 12 h, crépuscule 17 h 30, nuit 19 h', [at(6).phase, at(8, 15).phase, at(12).phase, at(17, 30).phase, at(19).phase], ['nuit', 'aube', 'jour', 'crepuscule', 'nuit']);
+  eq('transition continue : à mi-chemin entre lever et lever + 1 h, mélange aube → jour à 50 %', [at(8, 45).a, at(8, 45).b, Math.round(at(8, 45).t * 10) / 10], ['aube', 'jour', 0.5]);
+  // revue de René : jour du LIEU, pas date UTC. Pour chaque instant, le lever et le coucher rendus encadrent le midi solaire
+  // du jour qui contient l'instant (à moins de 12 h), et la nuit locale reste « nuit » (23 h – 2 h, 31/12 → 01/01, mars, octobre, été)
+  const places = [['Hossegor', 43.665, -1.444, 'Europe/Paris'], ['Supertubos', 39.345, -9.364, 'Europe/Lisbon'], ['Zurriola', 43.326, -1.973, 'Europe/Madrid']];
+  const local = (tz, y, mo, d, h) => { // instant de l'heure locale h (fuseau IANA) : recherche par pas d'1 h autour de l'UTC
+    for (let o = -3; o <= 3; o++) { const ms = Date.UTC(y, mo - 1, d, h - o); const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(ms); const g = k => +p.find(x => x.type === k).value; if (g('day') === d && g('hour') === h) return ms; }
+    return NaN; };
+  const bad = [];
+  for (const [n, la, lo, tz] of places) for (const [y, mo, d] of [[2026, 12, 31], [2027, 1, 1], [2026, 3, 29], [2026, 10, 25], [2026, 7, 15]]) for (const h of [23, 0, 1, 2, 12]) {
+    const ms = local(tz, y, mo, d, h); if (Number.isNaN(ms)) continue;   // heure qui n'existe pas (passage à l'heure d'été)
+    const s2 = sunTimes(ms, la, lo), mid = (s2.rise + s2.set) / 2;
+    const ph = ambianceAt(ms, s2.rise, s2.set).phase;
+    if (!(Math.abs(mid - ms) <= 12 * 36e5) || (h !== 12 && ph !== 'nuit') || (h === 12 && ph !== 'jour')) bad.push(`${n} ${d}/${mo} ${h} h`);
+  }
+  eq('soleil : jour du lieu (pas la date UTC) aux frontières de minuit, 31/12, passages d’heure, Portugal', bad, []);
+  eq('carte sombre : nuit, et crépuscule après le coucher seulement', [darkMapAt(Date.UTC(2026, 10, 28, 16, 0), s.set, 'crepuscule'), darkMapAt(Date.UTC(2026, 10, 28, 16, 50), s.set, 'crepuscule'), darkMapAt(0, s.set, 'nuit')], [false, true, true]);
 }
 // ---------- reprise réseau d'une fiche (src/reload.ts) : mêmes demandes, réponses dans le désordre, panne partielle ----------
 const deferred = () => { let ok, ko; const p = new Promise((a, b) => { ok = a; ko = b; }); return { p, ok, ko }; };

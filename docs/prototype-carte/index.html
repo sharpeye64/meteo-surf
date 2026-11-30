@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte Houlalah · prototype MapLibre</title>
+<!-- Prototype d'étude (docs/etude-maplibre.md) : même moteur et même style que l'appli en development build
+     (@maplibre/maplibre-react-native lit ce style JSON tel quel). Rien ici n'est branché à l'appli. -->
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0a2233; --ink2:#56656c; --glass:rgba(253,251,247,.55); --line:rgba(255,255,255,.75); }
+  [data-mode="nuit"] { --ink:#fdfbf7; --ink2:rgba(253,251,247,.7); --glass:rgba(22,32,44,.45); --line:rgba(253,236,220,.2); }
+  html, body { margin:0; height:100%; background:#0a2233; font-family:Manrope, system-ui, sans-serif; }
+  #wrap { position:relative; width:393px; height:852px; margin:0 auto; overflow:hidden; border-radius:48px; }
+  #map { position:absolute; inset:0; }
+  .glass { background:var(--glass); -webkit-backdrop-filter:blur(18px) saturate(1.7); backdrop-filter:blur(18px) saturate(1.7);
+    box-shadow:0 12px 32px -14px rgba(10,34,51,.45), inset 0 0 0 .5px var(--line); color:var(--ink); }
+  .search { position:absolute; left:16px; right:72px; top:56px; height:48px; border-radius:24px; display:flex; align-items:center; gap:10px; padding:0 16px; font-weight:700; font-size:15px; color:var(--ink2); }
+  .round { position:absolute; right:16px; top:56px; width:48px; height:48px; border-radius:24px; border:0; cursor:pointer; font:800 11px Manrope; color:var(--ink); }
+  .seg { position:absolute; left:22px; right:76px; bottom:96px; height:44px; border-radius:22px; display:flex; padding:3px; box-sizing:border-box; }
+  .seg span { flex:1; display:flex; align-items:center; justify-content:center; border-radius:19px; font-weight:700; font-size:13px; color:var(--ink2); }
+  .seg .on { background:linear-gradient(#164867,#0a2233); color:#fdfbf7; }
+  .tabs { position:absolute; left:22px; right:22px; bottom:22px; height:62px; border-radius:31px; display:flex; padding:6px; box-sizing:border-box; }
+  .tabs span { flex:1; display:flex; align-items:center; justify-content:center; border-radius:25px; font-weight:700; font-size:11px; color:var(--ink2); }
+  .tabs .on { background:linear-gradient(#fdfbf7,#efe8da); color:#0a2233; }
+  .maplibregl-ctrl-attrib { font-size:9px; background:rgba(253,251,247,.5) !important; }
+  .side { position:fixed; left:16px; top:16px; max-width:280px; color:#fdfbf7; font-size:13px; line-height:1.45; }
+  .side button { margin:4px 6px 0 0; padding:8px 12px; border-radius:16px; border:0; font:700 13px Manrope; cursor:pointer; }
+</style>
+</head>
+<body data-mode="jour">
+<div class="side">
+  <b>Carte Houlalah, prototype MapLibre</b><br>Fond OpenFreeMap (OpenStreetMap), profondeurs Natural Earth, relief terrain ouvert, bouées et spots réels de houlalah.fr dessinés par la carte.<br>
+  <button type="button" data-go="jour">Jour</button><button type="button" data-go="nuit">Nuit</button><br>
+  <button type="button" data-z="basque">Côte basque</button><button type="button" data-z="golfe">Golfe</button><button type="button" data-z="capbreton">Gouf de Capbreton</button>
+</div>
+<div id="wrap">
+  <div id="map" role="region" aria-label="Carte des spots et des bouées"></div>
+  <div class="search glass">⌕ Spot, bouée, région…</div>
+  <button type="button" class="round glass" aria-label="Changer l'ambiance" id="amb">☾</button>
+  <div class="seg glass"><span class="on">Houle</span><span>Période</span><span>Vent</span></div>
+  <div class="tabs glass"><span class="on">Carte</span><span>Ma côte</span><span>Bouées</span></div>
+</div>
+<script>
+// Palettes Ocean Glass : sable / nacre pour la terre, bleus de profondeur, or réservé aux mesures
+const PAL = {
+  jour: { land:'#f2ece1', land2:'#ebe3d4', sea:'#b9dff0', depth:['#a6d4ea','#86c1df','#64a7cf','#4b8fbf','#3a7aad','#2d689b'], coast:'#d9cdb6',
+          relief:['rgba(10,34,51,.28)','rgba(255,255,255,.35)'], label:'#5b6b72', halo:'rgba(253,251,247,.9)', border:'rgba(86,101,108,.35)' },
+  nuit: { land:'#141c25', land2:'#18212b', sea:'#12304a', depth:['#10304a','#0e2a42','#0c2439','#0a1f32','#091b2c','#071624'], coast:'rgba(233,198,148,.38)',
+          relief:['rgba(0,0,0,.45)','rgba(160,200,230,.10)'], label:'#8fa3b0', halo:'rgba(10,20,30,.85)', border:'rgba(233,198,148,.18)' },
+};
+const DEPTHS = [0, 200, 1000, 2000, 3000, 4000];
+
+function style(m) {
+  const p = PAL[m];
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {
+      omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 12,
+             attribution: 'Relief : Mapzen terrain tiles (AWS Open Data)' },
+      ...Object.fromEntries(DEPTHS.slice(1).map(d => [`b${d}`, { type: 'geojson', data: `bathy_${d}.geojson`, ...(d === 200 ? { attribution: 'Profondeurs : Natural Earth' } : {}) }])),
+    },
+    layers: [
+      { id: 'terre', type: 'background', paint: { 'background-color': p.land } },
+      { id: 'vegetation', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', 'class', 'wood', 'grass', 'farmland'], paint: { 'fill-color': p.land2, 'fill-opacity': .6 } },
+      { id: 'ocean', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': p.sea } },
+      ...DEPTHS.slice(1).map((d, i) => ({ id: `prof${d}`, type: 'fill', source: `b${d}`, paint: { 'fill-color': p.depth[i + 1], 'fill-antialias': false,   // les polygones Natural Earth sont découpés en morceaux : pas de liseré aux raccords
+       
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 1, 11, .55] } })),
+      { id: 'relief', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': .35, 'hillshade-shadow-color': p.relief[0], 'hillshade-highlight-color': p.relief[1], 'hillshade-accent-color': p.relief[0] } },
+      { id: 'rivage', type: 'line', source: 'omt', 'source-layer': 'water', paint: { 'line-color': p.coast, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .5, 12, 1.6] } },
+      { id: 'frontiere', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['==', 'admin_level', 2], ['!=', 'maritime', 1]], paint: { 'line-color': p.border, 'line-dasharray': [3, 3], 'line-width': .8 } },
+      { id: 'villes', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['in', 'class', 'city', 'town'], minzoom: 7,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 12.5], 'text-letter-spacing': .04, 'symbol-sort-key': ['get', 'rank'] },
+        paint: { 'text-color': p.label, 'text-halo-color': p.halo, 'text-halo-width': 1.2 } },
+    ],
+  };
+}
+
+// couleur de houle de la frise (theme.ts : sizeCell, mêmes paliers)
+const SZ = [[0,195,60,88],[0.5,195,65,78],[1,205,75,68],[1.5,218,80,64],[2,250,70,68],[3,285,65,66],[4,320,70,64]];
+function sizeCell(h) { if (h == null) return '#999'; for (let i = 1; i < SZ.length; i++) if (h <= SZ[i][0]) { const a = SZ[i-1], b = SZ[i], t = Math.max(0, (h - a[0]) / (b[0] - a[0])); return `hsl(${a[1]+(b[1]-a[1])*t},${a[2]+(b[2]-a[2])*t}%,${a[3]+(b[3]-a[3])*t}%)`; } return 'hsl(320,70%,64%)'; }
+const fr = v => v == null ? '—' : v.toFixed(1).replace('.', ',');
+const fresh = b => { const a = (Date.now() - Date.parse(b.time)) / 36e5, lim = b.lim || (/^0\d{4}$/.test(b.id) ? 1 : 2); return b.silent || b.hs == null || !(a >= -.25) ? 'off' : a < lim ? 'live' : a < 3 * lim ? 'recent' : a < 48 ? 'old' : 'off'; };
+
+// pictogramme de bouée (le même que l'appli, src/ocean.tsx : BuoyGlyph) sur pastille abyssale
+const GLYPH = (halo) => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  ${halo ? '<circle cx="24" cy="24" r="22" fill="#f2c66b" fill-opacity=".28"/>' : ''}<circle cx="24" cy="24" r="16" fill="#103049" stroke="#f2c66b" stroke-opacity="${halo ? .85 : .5}" stroke-width="${halo ? 1.5 : 1}"/>
+  <g transform="translate(13 13) scale(.92)"><path d="M12 3v5.6" stroke="#f2c66b" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="3.1" r="1.8" fill="#fff3cf"/>
+  <path d="M5.3 15.4C6.7 11.3 9.2 9 12 9s5.3 2.3 6.7 6.4z" fill="#f2c66b"/><path d="M7.4 12.6h9.2" stroke="#8a6418" stroke-width="1.4"/><path d="M5.6 15.4h12.8l-1.3 2.3H6.9z" fill="#c99a35"/>
+  <path d="M2.6 20.6c1.6-1.1 3.2-1.1 4.8 0s3.2 1.1 4.8 0 3.2-1.1 4.8 0 3.2 1.1 4.8 0" stroke="#f2c66b" stroke-width="1.2" fill="none" opacity=".65"/></g></svg>`;
+const img = svg => new Promise(r => { const i = new Image(48, 48); i.onload = () => r(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+
+let DATA = null, mode = 'jour';
+const map = new maplibregl.Map({ container: 'map', style: style(mode), center: [-1.56, 43.5], zoom: 10.2, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
+
+async function overlays() {
+  const p = PAL[mode];
+  if (!map.hasImage('bouee')) { map.addImage('bouee', await img(GLYPH(false)), { pixelRatio: 2 }); map.addImage('bouee-direct', await img(GLYPH(true)), { pixelRatio: 2 }); }
+  if (!DATA) DATA = await fetch('https://houlalah.fr/data/app/index.json').then(r => r.json());
+  const spots = { type: 'FeatureCollection', features: DATA.spots.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+    properties: { name: s.name, hs: s.now.hs, val: fr(s.now.hs), col: sizeCell(s.now.hs) } })) };
+  const buoys = { type: 'FeatureCollection', features: DATA.buoys.map(b => ({ b, f: fresh(b) })).filter(x => x.f !== 'off').map(({ b, f }) => ({ type: 'Feature',
+    geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
+    properties: { name: b.name.toUpperCase(), lab: `${fr(b.hs)} m${b.tp ? ' · ' + Math.round(b.tp) + ' s' : b.tm ? ' · ' + Math.round(b.tm) + ' s moy.' : ''}`, icon: f === 'live' ? 'bouee-direct' : 'bouee', live: f === 'live' ? 1 : 0, old: f === 'old' ? 1 : 0 } })) };
+  map.addSource('spots', { type: 'geojson', data: spots });
+  map.addSource('bouees', { type: 'geojson', data: buoys });
+  // spots : point coloré (codes de la frise), valeur quand la place le permet ; les collisions sont gérées par la carte
+  map.addLayer({ id: 'spot-pt', type: 'circle', source: 'spots', paint: { 'circle-color': ['get', 'col'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 3, 11, 6],
+    'circle-stroke-color': mode === 'nuit' ? '#141c25' : '#fdfbf7', 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'spot-val', type: 'symbol', source: 'spots', minzoom: 8.5, layout: { 'text-field': ['format', ['get', 'val'], { 'font-scale': 1 }, ' m', { 'font-scale': .8 }],
+    'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0.9, 0], 'text-anchor': 'left', 'text-padding': 3, 'symbol-sort-key': ['-', 10, ['get', 'hs']] },
+    paint: { 'text-color': mode === 'nuit' ? '#fdfbf7' : '#0a2233', 'text-halo-color': p.halo, 'text-halo-width': 1.6 } });
+  // bouées AU-DESSUS, prioritaires : pictogramme toujours visible (allow-overlap), étiquette dorée si la place le permet
+  map.addLayer({ id: 'bouee', type: 'symbol', source: 'bouees', layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, .7, 10, 1],
+    'icon-allow-overlap': true, 'text-field': ['format', ['get', 'name'], { 'font-scale': .78, 'text-color': mode === 'nuit' ? 'rgba(253,251,247,.8)' : '#56656c' }, '\n', {}, ['get', 'lab'], { 'text-color': mode === 'nuit' ? '#f2c66b' : '#8a6418' }],
+    'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [1.5, 0], 'text-justify': 'left', 'text-optional': true, 'symbol-sort-key': ['-', 0, ['get', 'live']] },
+    paint: { 'text-halo-color': p.halo, 'text-halo-width': 1.8, 'icon-opacity': ['case', ['==', ['get', 'old'], 1], .55, 1] } });
+}
+map.on('load', overlays);
+function setMode(m) { mode = m; document.body.dataset.mode = m; document.getElementById('amb').textContent = m === 'jour' ? '☾' : '☀'; map.setStyle(style(m)); map.once('styledata', () => map.once('idle', overlays)); }
+document.getElementById('amb').onclick = () => setMode(mode === 'jour' ? 'nuit' : 'jour');
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setMode(b.dataset.go));
+const Z = { basque: [[-1.56, 43.5], 10.2], golfe: [[-2.6, 44.6], 6.6], capbreton: [[-1.6, 43.66], 9.4] };
+document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => map.flyTo({ center: Z[b.dataset.z][0], zoom: Z[b.dataset.z][1], duration: 900 }));
+</script>
+</body>
+</html>

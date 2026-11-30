@@ -1,5 +1,5 @@
 {
- "_doc": "Cas communs aux règles métier du site (web/index.html), de l'appli (app/src/rules.ts) et du robot (pipeline). Issue #4, docs/regles-communes.md. Attendus écrits à la main d'après la règle documentée, jamais recalculés par une implémentation.",
+ "_doc": "Cas communs aux règles métier du site (web/index.html), de l'appli (app/src/rules.ts) et du robot (pipeline). Issue #4, docs/regles-communes.md. Attendus écrits à la main d'après la règle documentée, jamais recalculés par une implémentation. « want » = bouée affichée ; « ref » = référence permanente (jamais selon la fraîcheur) ; « alt » = alternative dite explicitement (null : aucune). V2 du 29/11/2026 : la référence ne bascule plus en silence.",
  "fresh": [
   {
    "id": "03302",
@@ -410,10 +410,12 @@
     "03302": 1.5,
     "gascogne": 0.5
    },
-   "want": "03302"
+   "want": "03302",
+   "ref": "03302",
+   "alt": null
   },
   {
-   "case": "Grande Plage : Anglet récente, Pasaia en direct à 30 km → Pasaia",
+   "case": "Grande Plage : Anglet récente, Pasaia en direct à 30 km → Anglet reste la référence, Pasaia en alternative",
    "spot": {
     "name": "La Grande Plage",
     "region": "Pays Basque",
@@ -426,7 +428,9 @@
     "donostia": 0.5,
     "gascogne": 0.5
    },
-   "want": "pasaia"
+   "want": "06402",
+   "ref": "06402",
+   "alt": "pasaia"
   },
   {
    "case": "Grande Plage : Anglet en direct",
@@ -442,7 +446,27 @@
     "donostia": 0.5,
     "gascogne": 0.5
    },
-   "want": "06402"
+   "want": "06402",
+   "ref": "06402",
+   "alt": null
+  },
+  {
+   "case": "Le VVF, 29/11 17 h 35 : Anglet 1,7 h (récente), Donostia en direct à 38 km → Anglet, Donostia en alternative (avant : Donostia en silence)",
+   "spot": {
+    "name": "Le VVF",
+    "region": "Pays Basque",
+    "lat": 43.5194,
+    "lon": -1.5372
+   },
+   "ages": {
+    "06402": 1.7,
+    "donostia": 1.7,
+    "pasaia": 2.7,
+    "gascogne": 0.7
+   },
+   "want": "06402",
+   "ref": "06402",
+   "alt": "donostia"
   },
   {
    "case": "Hendaye : la bouée abritée de Saint-Jean-de-Luz est exclue",
@@ -494,7 +518,7 @@
    "want": "03302"
   },
   {
-   "case": "Biscarrosse : Cap Ferret trop ancienne → Gascogne",
+   "case": "Biscarrosse : Cap Ferret ancienne (7 h) → reste affichée, Gascogne en alternative",
    "spot": {
     "name": "Biscarrosse",
     "region": "Landes",
@@ -505,10 +529,12 @@
     "03302": 7,
     "gascogne": 1
    },
-   "want": "gascogne"
+   "want": "03302",
+   "ref": "03302",
+   "alt": "gascogne"
   },
   {
-   "case": "Biscarrosse : tout ancien → la plus fraîche",
+   "case": "Biscarrosse : tout ancien → Cap Ferret (référence), Gascogne plus fraîche en alternative",
    "spot": {
     "name": "Biscarrosse",
     "region": "Landes",
@@ -519,7 +545,9 @@
     "03302": 8,
     "gascogne": 7
    },
-   "want": "gascogne"
+   "want": "03302",
+   "ref": "03302",
+   "alt": "gascogne"
   },
   {
    "case": "La Gravière (Landes sud) : Gascogne par défaut, même si Anglet est en direct",
@@ -536,7 +564,7 @@
    "want": "gascogne"
   },
   {
-   "case": "La Gravière : Gascogne trop ancienne → Anglet en direct",
+   "case": "La Gravière : Gascogne ancienne (7 h) → reste la référence, Anglet en direct en alternative",
    "spot": {
     "name": "La Gravière",
     "region": "Landes",
@@ -547,10 +575,12 @@
     "06402": 0.5,
     "gascogne": 7
    },
-   "want": "06402"
+   "want": "gascogne",
+   "ref": "gascogne",
+   "alt": "06402"
   },
   {
-   "case": "Lacanau : tout ancien → la plus fraîche",
+   "case": "Lacanau : tout ancien → Cap Ferret (référence), pas d'alternative plus fraîche",
    "spot": {
     "name": "Lacanau",
     "region": "Gironde",
@@ -561,10 +591,12 @@
     "03302": 10,
     "gascogne": 20
    },
-   "want": "03302"
+   "want": "03302",
+   "ref": "03302",
+   "alt": null
   },
   {
-   "case": "Lacanau : Cap Ferret muette → Gascogne",
+   "case": "Lacanau : Cap Ferret muette → Gascogne affichée en alternative",
    "spot": {
     "name": "Lacanau",
     "region": "Gironde",
@@ -578,7 +610,9 @@
     },
     "gascogne": 30
    },
-   "want": "gascogne"
+   "want": "gascogne",
+   "ref": "03302",
+   "alt": "gascogne"
   },
   {
    "case": "Supertubos : Nazaré (horaire) de 1,5 h = en direct ; Leixões trop loin",
@@ -598,7 +632,7 @@
    ]
   },
   {
-   "case": "Lacanau : Cap Ferret sans hauteur → exclue",
+   "case": "Lacanau : Cap Ferret sans hauteur → reste la référence, Gascogne affichée en alternative",
    "spot": {
     "name": "Lacanau",
     "region": "Gironde",
@@ -612,7 +646,8 @@
     },
     "gascogne": 0.5
    },
-   "want": "gascogne"
+   "want": "gascogne",
+   "ref": "03302"
   },
   {
    "case": "aucune bouée",
@@ -657,7 +692,9 @@
     },
     "gascogne": 2
    },
-   "want": "gascogne"
+   "want": "gascogne",
+   "ref": "03302",
+   "alt": "gascogne"
   },
   {
    "case": "Biscarrosse : tout muet → la moins ancienne, affichée muette",
@@ -800,6 +837,26 @@
     }
    },
    "want": "gascogne"
+  },
+  {
+   "case": "Le VVF : Anglet sans hauteur, Donostia en direct → Anglet reste la référence, Donostia en alternative affichée",
+   "spot": {
+    "name": "Le VVF",
+    "region": "Pays Basque",
+    "lat": 43.5194,
+    "lon": -1.5372
+   },
+   "ages": {
+    "06402": {
+     "age": 0.3,
+     "hs": null
+    },
+    "donostia": 0.5,
+    "pasaia": 2.7
+   },
+   "want": "donostia",
+   "ref": "06402",
+   "alt": "donostia"
   }
  ],
  "sector": [

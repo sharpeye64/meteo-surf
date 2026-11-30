@@ -1,5 +1,5 @@
 import { tMs } from './time';
-import { ageWords, BUOY_ONLY, candidates, Fresh, freshState, liveLim, pickRef, WIND_WORD, WindCat, windCat } from './rules';
+import { ageWords, BUOY_ONLY, candidates, Fresh, freshState, liveLim, pickRefAlt, WIND_WORD, WindCat, windCat } from './rules';
 export { dayTxt } from './rules';
 export { windCat, WIND_WORD } from './rules';
 export type { Fresh, WindCat } from './rules';
@@ -12,10 +12,10 @@ export const DATA_URL = (process.env.EXPO_PUBLIC_DATA_URL || 'https://houlalah.f
 
 export type Now = { t: string | null; hs: number | null; tp: number | null; dir: number | null; wind: number | null; wdir: number | null };
 export type SpotLite = { name: string; slug: string; region: string; commune?: string; tz?: string | null; ref?: string | null; lat: number; lon: number; pt?: [number, number]; ori?: number; now: Now };
-export type Buoy = { id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; large?: boolean; silent?: boolean; kind?: 'gascogne' | 'coast' | 'offshore'; lim?: number; time: string; hs: number; tp?: number | null; tm?: number | null; dir?: number | null; sst?: number | null };
+export type Buoy = { id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; large?: boolean; silent?: boolean; kind?: 'gascogne' | 'coast' | 'offshore'; lim?: number; time: string; hs: number | null; tp?: number | null; tm?: number | null; dir?: number | null; sst?: number | null };
 /** Période d'une bouée : la période pic si elle est mesurée, sinon la période MOYENNE (Gascogne, Météo-France), dite comme telle. */
 export const perTxt = (b: { tp?: number | null; tm?: number | null }) => (b.tp ? `${Math.round(b.tp)} s` : b.tm ? `${Math.round(b.tm)} s moy.` : '');
-export type Index = { v: number; generated: string; spots: SpotLite[]; buoys: Buoy[] };
+export type Index = { v: number; generated: string; forecast_fetched?: string; spots: SpotLite[]; buoys: Buoy[] };
 export type Obs = { t: string; hs: number | null; tp?: number | null; dir?: number | null; hmax?: number | null; sst?: number | null };
 export type BuoySheet = {
   id: string; slug: string; name: string; sub: string; lat: number; lon: number; tz?: string | null; lim?: number; silent?: boolean;
@@ -43,6 +43,17 @@ const getJSON = createCachedLoader(async (path: string) => {
 export const loadIndex = () => getJSON<Index>('index.json', 'cache:index');
 export const loadBuoy = (slug: string) => getJSON<BuoySheet>(`bouees/${slug}.json`, `cache:buoy:${slug}`);
 export const loadSheet = (slug: string) => getJSON<Sheet>(`spots/${slug}.json`, `cache:spot:${slug}`);
+/** Même fiche, sans nouvelle requête si elle a été reçue il y a moins de 10 min (préchargement des favoris, Ma côte,
+ *  comparateur) : une seule demande réseau par fiche et par passage du robot, au lieu d'une par écran. */
+const memSheets = new Map<string, { at: number; p: Promise<{ data: Sheet; offline: boolean }> }>();
+export function loadSheetShared(slug: string, maxAgeMs = 6e5) {
+  const m = memSheets.get(slug);
+  if (m && Date.now() - m.at < maxAgeMs) return m.p;
+  const p = loadSheet(slug);
+  memSheets.set(slug, { at: Date.now(), p });
+  p.then(r => { if (r.offline) memSheets.delete(slug); }, () => memSheets.delete(slug));   // copie hors connexion ou échec : on réessaiera
+  return p;
+}
 
 export async function loadFavs(): Promise<string[]> {
   try { return JSON.parse((await AsyncStorage.getItem('favs')) || '[]'); } catch { return []; }
@@ -75,21 +86,26 @@ export const buoyKind = (b: { id: string; kind?: Buoy['kind'] }): NonNullable<Bu
   b.kind || (b.id === 'gascogne' ? 'gascogne' : /^0\d{4}$/.test(b.id) ? 'coast' : 'offshore');
 /** Fraîcheur d'une mesure, selon la cadence de SA station (règle commune avec le site et le robot : src/rules.ts).
  *  L'âge est recalculé à chaque affichage, y compris sur des données en cache hors connexion. */
-export const freshOf = (b: { id: string; lim?: number | null; time: string; silent?: boolean }): Fresh => freshState(ageH(b.time), liveLim(b), !!b.silent);
+export const freshOf = (b: { id: string; lim?: number | null; time: string; silent?: boolean; hs?: number | null }): Fresh => freshState(ageH(b.time), liveLim(b), !!b.silent || b.hs === null);   // sans hauteur : indisponible
 export const isLive = (b: { id: string; lim?: number | null; time: string; silent?: boolean }) => freshOf(b) === 'live';
 
-/** Bouée de référence d'un spot : MÊME règle que le site (src/rules.ts : candidates + pickRef ; web/index.html : buoyChoices +
- *  pickBuoy) : Landes (Cap Ferret au nord, Gascogne ailleurs, D9), Sainte-Barbe réservée à son spot, puis la plus proche en
- *  direct à 60 km au plus, puis la plus proche de moins de 6 h, puis la plus fraîche. Distances depuis le point du spot (pt). */
+/** Bouée de référence d'un spot : MÊME règle que le site (src/rules.ts : candidates + pickRefAlt ; web/index.html : buoyChoices +
+ *  buoyRef) : référence permanente (Landes D9, sinon la plus proche ; Sainte-Barbe réservée à son spot), alternative dite
+ *  explicitement, jamais de bascule silencieuse. Distances depuis le point du spot (pt). */
 /** Point du spot pour les distances aux bouées : point de prévision (« pt ») si le point affiché est recalé sur la côte. */
 export const spotPoint = (spot: SpotLite) => ({ name: spot.name, region: spot.region, lat: spot.pt ? spot.pt[0] : spot.lat, lon: spot.pt ? spot.pt[1] : spot.lon });
 export { hav } from './rules';
 
-export function refBuoy(buoys: Buoy[], spot: SpotLite): { b: Buoy; k: number } | null {
-  const s = spotPoint(spot);
-  const list = candidates(s, buoys.map(b => ({ ...b, kind: buoyKind(b), ageH: ageH(b.time), lim: liveLim(b) })));
-  const r = pickRef(list);
-  return r ? { b: r.b, k: r.km } : null;
+export type BuoyAt = { b: Buoy; k: number };
+/** b, k : bouée AFFICHÉE ; isRef : c'est la référence permanente ; ref : la référence ; alt : alternative à dire explicitement. */
+export function refBuoy(buoys: Buoy[], spot: SpotLite): (BuoyAt & { isRef: boolean; ref: BuoyAt; alt: BuoyAt | null }) | null {
+  const s = spotPoint(spot), now = Date.now();   // UNE heure pour toutes les bouées : à âge égal, la plus proche (tri stable),
+  // jamais un choix qui dépend de la milliseconde du calcul (vu le 28/11 : Anglet ou Gascogne selon l'écran)
+  const list = candidates(s, buoys.map(b => ({ ...b, kind: buoyKind(b), ageH: (now - tMs(b.time)) / 36e5, lim: liveLim(b) })));
+  const { ref, alt, shown } = pickRefAlt(list);
+  if (!ref || !shown) return null;
+  const at = (c: { b: Buoy; km: number }) => ({ b: c.b, k: c.km });
+  return { ...at(shown), isRef: shown === ref, ref: at(ref), alt: alt && alt !== shown ? at(alt) : null };
 }
 
 // âge d'une mesure en INSTANTS (issue #2) : heures publiées avec décalage ; l'ancien format est lu comme heure de Paris

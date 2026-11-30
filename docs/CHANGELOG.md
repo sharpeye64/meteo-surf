@@ -2,9 +2,42 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 30/11/2026
+
+- **Revue de René** (PR #23, non fusionnée) : carte MapLibre à parité avec Apple Plans (même placement, mêmes repères accessibles, position, satellite via Apple Plans), filet de toucher sans repère masqué, MapLibre jamais chargé sur le web ; courbe pâle de la fiche bouée dite « même prévision, heures passées » ; inventaire des dépendances distantes ([etude-maplibre.md](etude-maplibre.md)).
+- **Appli** (PR #23, non fusionnée) :
+  - une seule recherche à la fois (écrans singuliers dans la pile, cause racine de l'empilement) ;
+  - repères tenus hors des zones réservées ;
+  - fiche bouée : en-tête sur une ligne, statuts unifiés, graphique MESURÉ | PRÉVU.
+- **Carte MapLibre prête pour le development build** : style Houlalah, spots dessinés par la carte, bouées accessibles. Expo Go garde Apple Plans. Voir [etude-maplibre.md](etude-maplibre.md) et [appli-experience.md](appli-experience.md), section 18.
+
+## 29/11/2026
+
+- **Bouée de référence** (site et appli, PR #23, non publiée) : la référence d'un spot est géographique et ne bascule plus en silence quand sa mesure vieillit (le VVF passait d'Anglet à Donostia). Une bouée plus fraîche est dite en clair (« En direct aussi : … ») ; l'alternative ne remplace la référence que si celle-ci est indisponible. Voir [regles-communes.md](regles-communes.md) §4 et [appli-experience.md](appli-experience.md), section 15.
+- **Appli, revue de René** : repères de carte sans animation, recapture ciblée des repères, mémo d'ambiance cohérent, jour solaire du lieu pour le lever et le coucher.
+- **Ocean Glass V2** : aperçus validés par le porteur puis implémentés dans Expo Go (pictogramme de bouée et priorité sur la carte, crépuscule, Ma côte avec courbes 48 h, mesure compacte sur la fiche spot, historique réel des bouées, petits défauts corrigés). Voir [appli-experience.md](appli-experience.md), section 16.
+- **Étude MapLibre** (sans migration) : bénéfices, contraintes, coûts, risques. Voir [etude-maplibre.md](etude-maplibre.md).
+- **Après le test iPhone (soir)** : épingles rouges supprimées, bouées sans chevauchement, valeurs de prévision lisibles à tous les zooms, référence conservée quand la mesure n'a pas de hauteur, marées estimées pour les spots sans port, frise affinée, courbe de la fiche bouée sur 48 h exactes, statuts des bouées en mots ; prototype MapLibre (jour, nuit, profondeurs). Voir [appli-experience.md](appli-experience.md), section 17.
+
+## 28/11/2026
+
+- **Appli iOS, direction Ocean Glass** (PR #23, non fusionnée) : design system partagé (`src/ocean.tsx`), ambiances aube, jour, crépuscule et nuit selon le soleil local, carte et contrôles en verre, Ma côte, fiche spot, bouées, recherche et comparateur harmonisés. Les codes couleur de la frise et l'anticollision sont inchangés. Voir [appli-experience.md](appli-experience.md), section 14.
+- **Appli iOS, itération 5** (PR #23, non fusionnée) : chevauchements au défilement dans les panneaux corrigés à la racine (liste en premier enfant, en-tête collant) ; anticollision de la carte étendue aux bouées et aux commandes flottantes ; échelle de la mini-frise de Ma côte. Voir [appli-experience.md](appli-experience.md), section 13.
+- **Appli iOS, itération 4** (branche `appli-experience`, PR #23, non fusionnée), après le test sur iPhone et la revue de René :
+  - données anciennes expliquées : le script de test servait les fichiers du PC ; il lit maintenant la production ;
+  - jours et « Aujourd'hui » calculés d'après la vraie date ;
+  - âge des données affiché partout ;
+  - bouée de référence stable ;
+  - carte à trois niveaux de lecture, sans chevauchement ;
+  - Ma côte avec une frise sur 48 h ;
+  - retouches de la fiche spot et de l'onglet Bouées.
+  - Voir [appli-experience.md](appli-experience.md), section 12.
+- **Appli iOS, chantier #8, première version fonctionnelle** (branche `appli-experience`, PR #23 en brouillon, **non fusionnée**) : passage à Expo Router ; carte seule en accueil (Houle / Période / Vent, me localiser, mémoire de la zone) ; fiches spot et bouée en panneau natif ; grande frise ; Ma côte ; recherche ; comparateur libre ; Premium Ocean ; retours haptiques ; « réduire les animations » respecté. À tester sur iPhone avec Expo Go.
+
 ## 27/11/2026
 
-- **Règles communes site / appli, issue #4** (branche `regles-communes`, PR en revue, non publiée ; repère `avant-regles-communes`) :
+- **Appli iOS, chantier #8** (branche `appli-experience`) : audit, vision et maquettes iPhone 15 Pro (carte d'accueil, panneau à crans, Ma côte, comparer demain matin, bouée mesurée / prévue, hors connexion). En attente de validation. Voir [appli-experience.md](appli-experience.md).
+- **Règles communes site / appli, issue #4** (publiée, PR #22, fusion `283e9cc`) :
   - fraîcheur des bouées selon la cadence de chaque station, qualification du vent, secteurs et bouée de référence identiques sur le site, dans l'appli et dans le robot ;
   - mêmes cas de test pour les trois ;
   - âges recalculés et données redemandées au retour dans l'appli ;

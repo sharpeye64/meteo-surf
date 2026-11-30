@@ -14,7 +14,7 @@ function grab(name) {
   for (; j < html.length; j++) { if (html[j] === '{') depth++; else if (html[j] === '}' && --depth === 0) break; }
   return html.slice(i, j + 1);
 }
-const src = ['rad', 'sectors', 'sector', 'angDiff', 'clamp', 'windInfo', 'tideFactor', 'spotOff', 'analyse', 'pvLim', 'pvSilent', 'pvUsable', 'pvFresh', 'hav', 'BUOY_ONLY', 'nearestCoast', 'buoyChoices', 'LANDES_CF_KM', 'prefRank', 'pickBuoy']
+const src = ['rad', 'sectors', 'sector', 'angDiff', 'clamp', 'windInfo', 'tideFactor', 'spotOff', 'analyse', 'pvLim', 'pvSilent', 'pvUsable', 'pvFresh', 'hav', 'BUOY_ONLY', 'nearestCoast', 'buoyChoices', 'LANDES_CF_KM', 'prefRank', 'pickBuoy', 'buoyRef', 'pickAuto']
   .map(grab).join('\n');
 const ctx = { state: {}, stampTxt: t => 'le ' + t, dmy: t => t, tDate: t => new Date(t), summarise: d => ({ date: d }), Math, Date, JSON, Number, Object };
 vm.createContext(ctx);
@@ -41,8 +41,10 @@ for (const p of C.pick) {
     if (s.kind === 'gascogne') st.gascogne = b; else st[s.kind === 'coast' ? 'coast' : 'offshore'].push(b);
   }
   ctx.state = st;
-  vm.runInContext('this.R=(s=>{ const l=buoyChoices(s), c=pickBuoy(l); return {id:c?c.key:null, cands:l.map(o=>o.key)}; })(this.SPOT)', Object.assign(ctx, { SPOT: p.spot }));
+  vm.runInContext('this.R=(s=>{ const l=buoyChoices(s), c=pickBuoy(l), R=buoyRef(l); return {id:c?c.key:null, cands:l.map(o=>o.key), ref:R.ref?R.ref.key:null, alt:R.alt?R.alt.key:null}; })(this.SPOT)', Object.assign(ctx, { SPOT: p.spot }));
   eq(`bouée : ${p.case}`, ctx.R.id, p.want);
+  if ('ref' in p) eq(`  référence : ${p.case}`, ctx.R.ref, p.ref);
+  if ('alt' in p) eq(`  alternative : ${p.case}`, ctx.R.alt, p.alt);
   if (p.cands) eq(`  candidates : ${p.case}`, [...ctx.R.cands].sort(), [...p.cands].sort());
 }
 // ---------- vent dans le VRAI calcul des heures (analyse), pas seulement windInfo (revue PR #22) ----------
