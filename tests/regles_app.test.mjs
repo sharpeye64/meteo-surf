@@ -71,6 +71,12 @@ eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucket
   const at2 = place([{ id: 's:a', lat: 43.5, lon: -1.5, prio: 2, sizes: [PILL, MINI] }, { id: 's:b', lat: 43.5, lon: -1.4033, prio: 1, sizes: [PILL, MINI] }], 393 / 0.4, 3);
   eq('carte V2 : spot sans place pour sa pastille → valeur seule plutôt qu’un point', at2, { 's:a': 0, 's:b': 1 });
 }
+// ---------- panneaux singuliers (régression du 30/11 : la recherche s'empilait à chaque appui) ----------
+{
+  const lay = readFileSync(new URL('../app/src/app/_layout.tsx', import.meta.url), 'utf8');
+  const singular = n => lay.includes(`<Stack.Screen name="${n}" dangerouslySingular`);
+  eq('navigation : recherche, fiches spot et bouée, comparateur déclarés singuliers', ['recherche', 'spot/[slug]', 'bouee/[slug]', 'comparer'].map(singular), [true, true, true, true]);
+}
 // ---------- ambiances Ocean Glass (src/ambiance.ts) : soleil calculé, phases, transitions continues ----------
 {
   const s = sunTimes(Date.UTC(2026, 10, 28, 12), 43.665, -1.444);   // Hossegor, publié par la fiche : 8 h 15 / 17 h 31

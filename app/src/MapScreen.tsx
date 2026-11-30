@@ -131,6 +131,8 @@ export default function MapScreen() {
 
   const last = useRef(0);
   const open = useCallback((id: string) => {
+    // l'empilement est empêché par la pile (écrans singuliers, _layout.tsx) ; ceci évite seulement un double retour haptique
+    // quand le même toucher arrive deux fois (repère + filet de secours de la carte)
     const now = Date.now(); if (now - last.current < 600) return; last.current = now;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (id.startsWith('b:')) { const b = index.buoys.find(x => x.id === id.slice(2)); if (b) router.push({ pathname: '/bouee/[slug]', params: { slug: b.slug } }); }

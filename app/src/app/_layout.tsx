@@ -30,10 +30,13 @@ export default function Root() {
         <StatusBar style={isDark() ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="spot/[slug]" options={{ ...SHEET, contentStyle: { backgroundColor: C.bg } }} />
-          <Stack.Screen name="bouee/[slug]" options={{ ...SHEET, contentStyle: { backgroundColor: C.bg } }} />
-          <Stack.Screen name="recherche" options={{ ...SHEET, sheetAllowedDetents: [0.94], sheetInitialDetentIndex: 0, contentStyle: { backgroundColor: C.bg } }} />
-          <Stack.Screen name="comparer" options={{ presentation: 'card', contentStyle: { backgroundColor: C.bg } }} />
+          {/* panneaux SINGULIERS (régression du 30/11 : la recherche s'empilait à chaque appui) : la pile réutilise l'écran déjà
+              ouvert au lieu d'en pousser un nouveau, quel que soit le bouton qui l'ouvre. Recherche : une seule ; spot et bouée :
+              une par slug (spot → bouée → autre spot reste possible). */}
+          <Stack.Screen name="spot/[slug]" dangerouslySingular options={{ ...SHEET, contentStyle: { backgroundColor: C.bg } }} />
+          <Stack.Screen name="bouee/[slug]" dangerouslySingular options={{ ...SHEET, contentStyle: { backgroundColor: C.bg } }} />
+          <Stack.Screen name="recherche" dangerouslySingular options={{ ...SHEET, sheetAllowedDetents: [0.94], sheetInitialDetentIndex: 0, contentStyle: { backgroundColor: C.bg } }} />
+          <Stack.Screen name="comparer" dangerouslySingular options={{ presentation: 'card', contentStyle: { backgroundColor: C.bg } }} />
         </Stack>
       </DataProvider>
     </SafeAreaProvider>
