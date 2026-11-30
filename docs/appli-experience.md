@@ -506,3 +506,34 @@ Ocean Glass est validée définitivement. Le porteur demande de corriger les ré
 
 ### Tests
 `tsc` ; règles communes (appli, site, robot) avec les nouveaux cas (référence sans hauteur au VVF) ; heures (marées estimées) ; placement des bouées et des spots ; `test_offline`. Aperçu web au format iPhone, sur les données de production : fiche spot (clair et sombre), fiche bouée, Bouées, Ma côte. **La carte n'est vérifiable que sur iPhone.**
+
+
+## 18. Test iPhone du 30/11 : recherche, finitions, passage à MapLibre
+
+### P0 : panneaux empilés (commit `8f15fbc`)
+- **Cause** : chaque appui faisait `router.push('/recherche')`, donc un nouvel écran à chaque fois. Un deuxième appui pendant l'apparition du panneau en empilait un second.
+- **Correction à la racine** : recherche, fiches spot et bouée et comparateur sont déclarés **singuliers** dans la pile (`dangerouslySingular`, Expo Router 58). La pile réutilise l'écran déjà ouvert, quel que soit le bouton :
+  - une seule recherche ;
+  - une fiche par spot ou par bouée (spot → bouée → autre spot reste possible).
+- **Vérifié dans l'aperçu web** :
+  - 4 appuis enchaînés → 1 entrée. Contre-épreuve sans le correctif : 3 recherches empilées, et un retour laissait encore une recherche ;
+  - recherche → fiche spot (double appui sur le résultat) → retour → carte ;
+  - triple appui sur une carte de Ma côte → une seule fiche.
+- **Test de non-régression** sur la déclaration des écrans.
+- **À confirmer sur iPhone** : fermeture par geste, clavier, changement d'onglet pendant l'ouverture.
+- Le délai de 600 ms existant sur les repères de la carte ne sert plus à empêcher l'empilement. Il évite seulement un double retour haptique.
+
+### P1 : finitions (commit `4f3febd`)
+- **Carte** : zones réservées avec une marge de 8 px (barre d'état, recherche, horodatage, sélecteur, onglets), plus « Autour de vous » et le bandeau hors connexion quand ils sont affichés. Pastille « valeur seule » avec son unité et une largeur par mode.
+- **Fiche bouée** :
+  - titre et fermeture sur une même ligne ;
+  - statut dans les mêmes mots que l'écran Bouées ;
+  - graphique séparé en **MESURÉ | PRÉVU**, la prévision des dernières 24 h en pâle pour comparer.
+- **Statuts selon les sources** : mêmes seuils de cadence sur le site, l'appli et le robot (tests communs). CANDHIS : en direct moins d'1 h. Stations horaires (Météo-France, Copernicus) : moins de 2 h.
+- **Ma côte et référence Anglet** : inchangées.
+
+### P2 : cartographie (commit `1724fb4`)
+MapLibre est prêt pour le development build. Expo Go ne change pas. État et marche à suivre : [etude-maplibre.md](etude-maplibre.md).
+
+### Tests
+`tsc` ; règles communes (appli, site, robot) ; heures ; paquet iOS complet. Aperçu web au format iPhone : recherche (ouvertures rapides), fiche spot, Ma côte, fiche bouée.

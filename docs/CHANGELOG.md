@@ -2,6 +2,14 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 30/11/2026
+
+- **Appli** (PR #23, non fusionnée) :
+  - une seule recherche à la fois (écrans singuliers dans la pile, cause racine de l'empilement) ;
+  - repères tenus hors des zones réservées ;
+  - fiche bouée : en-tête sur une ligne, statuts unifiés, graphique MESURÉ | PRÉVU.
+- **Carte MapLibre prête pour le development build** : style Houlalah, spots dessinés par la carte, bouées accessibles. Expo Go garde Apple Plans. Voir [etude-maplibre.md](etude-maplibre.md) et [appli-experience.md](appli-experience.md), section 18.
+
 ## 29/11/2026
 
 - **Bouée de référence** (site et appli, PR #23, non publiée) : la référence d'un spot est géographique et ne bascule plus en silence quand sa mesure vieillit (le VVF passait d'Anglet à Donostia). Une bouée plus fraîche est dite en clair (« En direct aussi : … ») ; l'alternative ne remplace la référence que si celle-ci est indisponible. Voir [regles-communes.md](regles-communes.md) §4 et [appli-experience.md](appli-experience.md), section 15.

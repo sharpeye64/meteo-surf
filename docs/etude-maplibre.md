@@ -2,6 +2,29 @@
 
 29/11/2026, à la demande du porteur. **Étude seulement : aucune migration lancée.** Rien n'est fusionné avant ses tests iPhone et la revue de René.
 
+## État au 30/11 : prêt pour le development build (commit `1724fb4`)
+- **Installé** : `@maplibre/maplibre-react-native` 11.5 (avec son plugin Expo) et `expo-dev-client`. Le fichier `app/eas.json` décrit le profil « development ».
+- **Code** :
+  - `src/mapStyle.ts` : le style du prototype ;
+  - `src/HoulalahMap.tsx` : la carte. Les spots sont dessinés par la carte, avec des collisions natives par priorité. Les bouées sont de vraies vues, accessibles à VoiceOver, et leurs étiquettes passent en premier dans les collisions ;
+  - `MapScreen` choisit le moteur **à l'exécution** : MapLibre dans une version installée, Apple Plans dans Expo Go.
+- **Vérifié ici** : `tsc`, plugins natifs reconnus, paquet iOS complet compilé.
+- **Pas vérifiable ici** : le rendu natif, la fluidité, VoiceOver. Il faut une version installée sur l'iPhone.
+- **Reste à faire après le premier essai sur iPhone** :
+  - régler les tailles et couleurs des repères au vrai rendu ;
+  - ajouter une liste VoiceOver des spots visibles ;
+  - préparer EMODnet pour le Gouf de Capbreton ;
+  - passer au PMTiles auto-hébergé avant les stores.
+
+### Construire la version installée (à faire par le porteur, une fois)
+1. Créer le compte Apple développeur (99 $ par an) et un compte Expo (gratuit).
+2. Dans `app/` : `npx eas-cli@latest login`.
+3. Enregistrer l'iPhone : `npx eas-cli@latest device:create`. Il donne un lien à ouvrir sur l'iPhone.
+4. Construire : `npx eas-cli@latest build --profile development --platform ios`. La construction se fait dans le cloud d'Expo, sans Mac. Installer ensuite le lien reçu sur l'iPhone.
+5. Pour chaque essai : `npx expo start --dev-client`, puis ouvrir l'appli **Houlalah** installée (pas Expo Go). Le code se recharge comme avec Expo Go.
+
+Expo Go continue de fonctionner comme avant, avec Apple Plans.
+
 ## Mise à jour du 29/11 (soir) : choix d'une solution et prototype
 
 Le porteur est prêt à sortir d'Expo Go si la carte monte vraiment en gamme. J'ai donc construit un **prototype qui tourne** : [prototype-carte/index.html](prototype-carte/index.html). Pour l'ouvrir : `python -m http.server 8090 --directory docs/prototype-carte`. Captures : `captures/maplibre/`.
