@@ -8,6 +8,7 @@
  *  d'ambiance selon le soleil au centre de la vue (src/ambiance.ts), commandes en verre nacré (src/ocean.tsx), barre
  *  d'onglets abyssale. Les repères ne floutent pas (un repère de carte est une image) : nacre presque opaque. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
@@ -32,7 +33,12 @@ const START: Region = { latitude: 44.6, longitude: -3.2, latitudeDelta: 9.5, lon
 const PLAN: MapType = Platform.OS === 'ios' ? 'mutedStandard' : 'standard';
 const SAT: MapType = 'hybrid';
 const K = { region: 'houlalah.map.region', type: 'houlalah.mapType.v2', mode: 'houlalah.map.mode' };
-let memRegion: Region | null = null;   // zone gardée pendant la vie de l'appli (retour d'une fiche, changement d'onglet)
+let memRegion: Region | null = null;
+/** Moteur de carte : MapLibre (style Houlalah, src/HoulalahMap.tsx) dans une VERSION INSTALLÉE (development build) ; Apple
+ *  Plans dans Expo Go, qui n'embarque pas MapLibre. Le module n'est chargé que s'il sert : Expo Go ne peut pas planter dessus.
+ *  La version actuelle reste donc intacte tant que la nouvelle carte n'est pas validée sur iPhone. */
+/* eslint-disable-next-line @typescript-eslint/no-require-imports */
+const ENGINE: typeof import('./HoulalahMap').default | null = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient ? require('./HoulalahMap').default : null;   // zone gardée pendant la vie de l'appli (retour d'une fiche, changement d'onglet)
 
 // tailles des repères (px), mesurées sur la maquette D : pastille (pastille de couleur + valeurs), détaillée, balise…
 const COMPACT: Record<Mode, { w: number; h: number }> = { houle: { w: 108, h: 32 }, periode: { w: 98, h: 32 }, vent: { w: 114, h: 32 } };
@@ -51,7 +57,7 @@ export default function MapScreen() {
   const index = idx!;
   const minute = useMinute();
   const ins = useSafeAreaInsets();
-  const map = useRef<MapView>(null);
+  const map = useRef<{ animateToRegion: (r: Region, ms?: number) => void } | null>(null);   // MapView ou carte MapLibre
   const [reg, setReg] = useState<Region>(memRegion || START);
   const [type, setType] = useState<MapType>(PLAN);
   const [mode, setModeState] = useState<Mode>('houle');
@@ -182,6 +188,7 @@ export default function MapScreen() {
   // Un repère masqué n'est pas rendu du tout : une vue vide dans un Marker fait réapparaître l'épingle rouge native d'iOS
   // (vu sur iPhone le 29/11).
   const markers = useMemo(() => {
+    if (ENGINE) return [];   // la carte MapLibre dessine ses repères elle-même
     const { at, cl } = placed;
     const beacon = (b: Buoy, k: number) => (
       <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} size={k === 0 && isMasked.has(`bl:${b.id}`) ? 1 : k} track={track} onPress={() => open(`b:${b.id}`)} />
@@ -202,12 +209,19 @@ export default function MapScreen() {
   const ic = glassIsDark('float') ? OG.onAbyss : OG.ink, ic2 = glassIsDark('float') ? OG.onAbyss2 : OG.ink2;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: mapDark ? '#1c2e3a' : '#aed1e2' }]} onLayout={e => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={memRegion || START} onRegionChangeComplete={onRegion} mapType={type}
+      {ENGINE ? (
+        <View style={StyleSheet.absoluteFill}>
+          <ENGINE ref={map} region0={memRegion || START} mode={mode} night={mapDark} spots={index.spots} buoys={index.buoys} fresh={fresh} favs={favs}
+            insetTop={ins.top + 60} insetBottom={bottom + 50} onRegion={onRegion} onOpen={open} />
+        </View>
+      ) : (
+      <MapView ref={map as never} style={StyleSheet.absoluteFill} initialRegion={memRegion || START} onRegionChangeComplete={onRegion} mapType={type}
         userInterfaceStyle={mapDark ? 'dark' : 'light'} showsUserLocation={!!me} showsMyLocationButton={false}
         mapPadding={{ top: ins.top + 60, bottom: bottom + 50, left: 0, right: 0 }} onMarkerPress={e => { const id = e.nativeEvent.id; if (id && !id.startsWith('r:')) open(id); }} onPress={e => tapMap(e.nativeEvent.coordinate)}
         rotateEnabled={false} pitchEnabled={false} showsPointsOfInterests={false} showsBuildings={false} showsCompass={false} toolbarEnabled={false}>
         {markers}
       </MapView>
+      )}
 
       {/* ambiance : voile de ciel en haut, ombre douce en bas (ne captent aucun toucher) */}
       {(amb.phase === 'crepuscule' || amb.phase === 'aube') && <SunGlow east={amb.phase === 'aube'} />}
@@ -221,14 +235,15 @@ export default function MapScreen() {
             <Text style={[st.searchT, { color: ic2 }]}>Spot, bouée, région…</Text>
           </Glass>
         </Pressable>
-        <Pressable onPress={toggleType} style={({ pressed }) => pressed && st.pressed} accessibilityLabel={sat ? 'Passer au plan' : 'Passer en vue satellite'}>
+        {/* vue satellite : Apple Plans seulement (pas de source satellite libre pour la carte MapLibre) */}
+        {!ENGINE && <Pressable onPress={toggleType} style={({ pressed }) => pressed && st.pressed} accessibilityLabel={sat ? 'Passer au plan' : 'Passer en vue satellite'}>
           <Glass radius={24} style={st.round}>
             <Svg width={21} height={21} viewBox="0 0 24 24">
               <Path d="M12 3 2.5 8 12 13l9.5-5z" stroke={ic} strokeWidth={1.8} strokeLinejoin="round" fill={sat ? ic : 'none'} />
               <Path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5" stroke={ic} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
             </Svg>
           </Glass>
-        </Pressable>
+        </Pressable>}
       </View>
       <View style={[st.when, { top: ins.top + 62 }]} pointerEvents="none"><Stamp t={index.spots[0]?.now.t} phase={amb.phase} /></View>
 
