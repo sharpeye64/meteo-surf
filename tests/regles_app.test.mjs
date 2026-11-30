@@ -77,6 +77,15 @@ eq('carte : palier de zoom stable aux petits pincements', [bucketOf(1.0), bucket
   const singular = n => lay.includes(`<Stack.Screen name="${n}" dangerouslySingular`);
   eq('navigation : recherche, fiches spot et bouée, comparateur déclarés singuliers', ['recherche', 'spot/[slug]', 'bouee/[slug]', 'comparer'].map(singular), [true, true, true, true]);
 }
+// ---------- parité des deux moteurs de carte (revue de René, 30/11) ----------
+{
+  const ms = readFileSync(new URL('../app/src/MapScreen.tsx', import.meta.url), 'utf8');
+  const hm = readFileSync(new URL('../app/src/HoulalahMap.tsx', import.meta.url), 'utf8');
+  eq('carte : MapLibre jamais chargé sur le web ni dans Expo Go', /Platform\.OS !== 'web' && Constants\.executionEnvironment !== ExecutionEnvironment\.StoreClient/.test(ms), true);
+  eq('carte : le filet de secours ignore les repères masqués', ms.includes("!isMasked.has(`b:${b.id}`)) look(") && ms.includes("!isMasked.has(`s:${s.slug}`)) look("), true);
+  eq('carte : MapLibre ne décide d\'aucune collision (placement commun de density.ts)', /symbol-sort-key|text-field/.test(hm), false);
+  eq('carte : mêmes repères pour les deux moteurs (Pin)', ['<SpotMark', '<ClusterMark', '<BuoyMark'].every(t => ms.includes(`${t} key=`) && ms.split(`${t} key=`)[1].slice(0, 60).includes('Pin={Pin}')), true);
+}
 // ---------- ambiances Ocean Glass (src/ambiance.ts) : soleil calculé, phases, transitions continues ----------
 {
   const s = sunTimes(Date.UTC(2026, 10, 28, 12), 43.665, -1.444);   // Hossegor, publié par la fiche : 8 h 15 / 17 h 31

@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { MapType, Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,12 +33,14 @@ const START: Region = { latitude: 44.6, longitude: -3.2, latitudeDelta: 9.5, lon
 const PLAN: MapType = Platform.OS === 'ios' ? 'mutedStandard' : 'standard';
 const SAT: MapType = 'hybrid';
 const K = { region: 'houlalah.map.region', type: 'houlalah.mapType.v2', mode: 'houlalah.map.mode' };
-let memRegion: Region | null = null;
-/** Moteur de carte : MapLibre (style Houlalah, src/HoulalahMap.tsx) dans une VERSION INSTALLÉE (development build) ; Apple
- *  Plans dans Expo Go, qui n'embarque pas MapLibre. Le module n'est chargé que s'il sert : Expo Go ne peut pas planter dessus.
- *  La version actuelle reste donc intacte tant que la nouvelle carte n'est pas validée sur iPhone. */
+let memRegion: Region | null = null;   // zone gardée pendant la vie de l'appli (retour d'une fiche, changement d'onglet)
+/** Moteur de carte : MapLibre (style Houlalah, src/HoulalahMap.tsx) dans une VERSION INSTALLÉE iOS/Android (development
+ *  build) ; Apple Plans dans Expo Go (qui n'embarque pas MapLibre) et jamais sur le web (revue de René). Le module n'est
+ *  chargé que s'il sert : Expo Go ne peut pas planter dessus. Placement, masquage et priorités sont calculés ICI pour les deux
+ *  moteurs (parité). Vue satellite : pas de source satellite libre pour MapLibre, donc le bouton satellite repasse sur Apple
+ *  Plans (vue hybride) au lieu de disparaître (arbitrage explicite, docs/etude-maplibre.md). */
 /* eslint-disable-next-line @typescript-eslint/no-require-imports */
-const ENGINE: typeof import('./HoulalahMap').default | null = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient ? require('./HoulalahMap').default : null;   // zone gardée pendant la vie de l'appli (retour d'une fiche, changement d'onglet)
+const ML: typeof import('./HoulalahMap') | null = Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient ? require('./HoulalahMap') : null;
 
 // tailles des repères (px), mesurées sur la maquette D : pastille (pastille de couleur + valeurs), détaillée, balise…
 const COMPACT: Record<Mode, { w: number; h: number }> = { houle: { w: 108, h: 32 }, periode: { w: 98, h: 32 }, vent: { w: 114, h: 32 } };
@@ -81,6 +83,8 @@ export default function MapScreen() {
   const setMode = (m: Mode) => { if (m === mode) return; Haptics.selectionAsync().catch(() => {}); setModeState(m); AsyncStorage.setItem(K.mode, m).catch(() => {}); };
   const toggleType = () => { const n = type === SAT ? PLAN : SAT; Haptics.selectionAsync().catch(() => {}); setType(n); AsyncStorage.setItem(K.type, n === SAT ? 'sat' : 'plan').catch(() => {}); };
   const sat = type === SAT, dark = isDark(), mapDark = dark || amb.darkMap;
+  const useML = !!ML && !sat, Pin: PinC = useML ? ML!.Pin : ApplePin;
+  const [mapFail, setMapFail] = useState(false);   // fond MapLibre injoignable (réseau, OpenFreeMap)
 
   const lvl = useRef<Level>(levelOf(reg.longitudeDelta)), bkt = useRef<number>(bucketOf(reg.longitudeDelta));
   lvl.current = levelOf(reg.longitudeDelta, lvl.current);
@@ -118,7 +122,7 @@ export default function MapScreen() {
   const buoySize = (k: number | undefined) => (k == null || k < 0 ? 2 : k);
   const masked = useMemo(() => {
     // barre d'état + recherche + horodatage en haut ; sélecteur, barre d'onglets (et « Autour de vous », bandeau hors connexion) en bas
-    const low = height - bottom - 44 - (me ? 54 + 100 : offline ? 52 + 26 : 0) - ZONE_PAD;
+    const low = height - bottom - 44 - (me ? 54 + 100 : offline || mapFail ? 52 + 26 : 0) - ZONE_PAD;
     const zones: [number, number, number, number][] = [[0, 0, width, ins.top + 6 + 48 + 8 + 28 + 4 + ZONE_PAD], [0, low, width, height]];
     const hit = (lat: number, lon: number, b: Box) => underControls(screenRect(lat, lon, b, reg, width, height), zones);
     const out: string[] = [], { at, cl } = placed;
@@ -132,7 +136,7 @@ export default function MapScreen() {
       else if (level !== 'far' && k === 0 && hit(b.lat, b.lon, BUOY_SIG)) out.push(`bl:${b.id}`);
     });
     return out.sort().join('|');
-  }, [placed, reg, width, height, ins.top, bottom, level, mode, index, me, offline]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [placed, reg, width, height, ins.top, bottom, level, mode, index, me, offline, mapFail]);   // eslint-disable-line react-hooks/exhaustive-deps
   const isMasked = useMemo(() => new Set(masked ? masked.split('|') : []), [masked]);
 
   const [track, setTrack] = useState(true);
@@ -150,7 +154,9 @@ export default function MapScreen() {
   }, [index]);
   // Filet de secours : un toucher sur la carte ouvre le repère le plus proche du doigt (balise de bouée à 30 px, spot à
   // 24 px), si le repère lui-même n'a pas reçu le toucher. L'anti-doublon d'open() évite une double ouverture.
-  const tapMap = (c: { latitude: number; longitude: number }) => {
+  const tapMap = (c: { latitude: number; longitude: number }) => setTimeout(() => {
+    // différé : si le repère lui-même a reçu le toucher (avant ou après la carte), open()/zoomTo l'ont noté et on s'arrête
+    if (Date.now() - last.current < 600) return;
     const pt = (lat: number, lon: number) => screenRect(lat, lon, { w: 0, h: 0 }, reg, width, height);
     const [tx, ty] = pt(c.latitude, c.longitude);
     let best: { id: string; d: number } | null = null;
@@ -158,11 +164,13 @@ export default function MapScreen() {
       const [x, y] = pt(lat, lon), d = Math.hypot(x - tx, y - ty);
       if (d < r && (!best || d < best.d)) best = { id, d };
     };
-    index.buoys.forEach(b => { if (fresh[b.id] !== 'off') look(`b:${b.id}`, b.lat, b.lon, 30); });
-    if (level !== 'far') index.spots.forEach(s => look(`s:${s.slug}`, s.lat, s.lon, 24));
+    // jamais un repère masqué sous les commandes (revue de René)
+    index.buoys.forEach(b => { if (fresh[b.id] !== 'off' && !isMasked.has(`b:${b.id}`)) look(`b:${b.id}`, b.lat, b.lon, 30); });
+    if (level !== 'far') index.spots.forEach(s => { if (!isMasked.has(`s:${s.slug}`)) look(`s:${s.slug}`, s.lat, s.lon, 24); });
     if (best) open((best as { id: string }).id);
-  };
+  }, 80);
   const zoomTo = useCallback((c: Cluster) => {
+    last.current = Date.now();
     Haptics.selectionAsync().catch(() => {});
     const [la0, lo0, la1, lo1] = c.bounds, d = Math.max(0.6, (la1 - la0) * 1.4, (lo1 - lo0) * 1.4);
     map.current?.animateToRegion({ latitude: (la0 + la1) / 2, longitude: (lo0 + lo1) / 2, latitudeDelta: d, longitudeDelta: d }, 550);
@@ -188,31 +196,36 @@ export default function MapScreen() {
   // Un repère masqué n'est pas rendu du tout : une vue vide dans un Marker fait réapparaître l'épingle rouge native d'iOS
   // (vu sur iPhone le 29/11).
   const markers = useMemo(() => {
-    if (ENGINE) return [];   // la carte MapLibre dessine ses repères elle-même
     const { at, cl } = placed;
     const beacon = (b: Buoy, k: number) => (
-      <BuoyMark key={`b:${b.id}`} b={b} f={fresh[b.id]} size={k === 0 && isMasked.has(`bl:${b.id}`) ? 1 : k} track={track} onPress={() => open(`b:${b.id}`)} />
+      <BuoyMark key={`b:${b.id}`} Pin={Pin} b={b} f={fresh[b.id]} size={k === 0 && isMasked.has(`bl:${b.id}`) ? 1 : k} track={track} onPress={() => open(`b:${b.id}`)} />
     );
     const buoys = index.buoys.filter(b => fresh[b.id] !== 'off' && !isMasked.has(`b:${b.id}`));
     if (level === 'far') {
       return [
-        ...cl.filter(c => !isMasked.has(c.region)).map(c => <ClusterMark key={`r:${c.region}`} c={c} mode={mode} big={at[c.region] === 0} track={track} onPress={() => zoomTo(c)} />),
+        ...cl.filter(c => !isMasked.has(c.region)).map(c => <ClusterMark key={`r:${c.region}`} Pin={Pin} c={c} mode={mode} big={at[c.region] === 0} track={track} onPress={() => zoomTo(c)} />),
         ...buoys.filter(b => at[`b:${b.id}`] >= 0).map(b => beacon(b, at[`b:${b.id}`] + 1)),
       ];
     }
     return [
-      ...index.spots.filter(s => !isMasked.has(`s:${s.slug}`)).map(s => <SpotMark key={`s:${s.slug}`} s={s} mode={mode} size={at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
+      // MapLibre : les spots réduits à un point sont dessinés par la carte (calque `dots`), sans vue
+      ...index.spots.filter(s => !isMasked.has(`s:${s.slug}`) && !(useML && at[`s:${s.slug}`] < 0)).map(s => <SpotMark key={`s:${s.slug}`} Pin={Pin} s={s} mode={mode} size={at[`s:${s.slug}`]} detail={level === 'near'} fav={isFav(s.slug)} track={track} onPress={() => open(`s:${s.slug}`)} />),
       ...buoys.map(b => beacon(b, buoySize(at[`b:${b.id}`]))),
     ];
-  }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [placed, isMasked, level, mode, track, index, fresh, isFav, open, zoomTo, useML, Pin]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const dots = useMemo(() => (!useML || level === 'far' ? [] : index.spots
+    .filter(s => placed.at[`s:${s.slug}`] < 0 && !isMasked.has(`s:${s.slug}`))
+    .map(s => ({ id: s.slug, lat: s.lat, lon: s.lon, col: cellOf(mode, s.now), fav: favs.includes(s.slug) }))), [useML, level, index, placed, isMasked, mode, favs]);
 
   const ic = glassIsDark('float') ? OG.onAbyss : OG.ink, ic2 = glassIsDark('float') ? OG.onAbyss2 : OG.ink2;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: mapDark ? '#1c2e3a' : '#aed1e2' }]} onLayout={e => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-      {ENGINE ? (
+      {useML ? (
         <View style={StyleSheet.absoluteFill}>
-          <ENGINE ref={map} region0={memRegion || START} mode={mode} night={mapDark} spots={index.spots} buoys={index.buoys} fresh={fresh} favs={favs}
-            insetTop={ins.top + 60} insetBottom={bottom + 50} onRegion={onRegion} onOpen={open} />
+          <ML.default ref={map} region0={memRegion || START} night={mapDark} dots={dots} me={me} insetTop={ins.top + 60} insetBottom={bottom + 50}
+            onRegion={onRegion} onPress={tapMap} onFail={() => setMapFail(true)}>
+            {markers}
+          </ML.default>
         </View>
       ) : (
       <MapView ref={map as never} style={StyleSheet.absoluteFill} initialRegion={memRegion || START} onRegionChangeComplete={onRegion} mapType={type}
@@ -235,15 +248,15 @@ export default function MapScreen() {
             <Text style={[st.searchT, { color: ic2 }]}>Spot, bouée, région…</Text>
           </Glass>
         </Pressable>
-        {/* vue satellite : Apple Plans seulement (pas de source satellite libre pour la carte MapLibre) */}
-        {!ENGINE && <Pressable onPress={toggleType} style={({ pressed }) => pressed && st.pressed} accessibilityLabel={sat ? 'Passer au plan' : 'Passer en vue satellite'}>
+        {/* vue satellite : Apple Plans (vue hybride), y compris dans la version MapLibre (pas de source satellite libre) */}
+        <Pressable onPress={toggleType} style={({ pressed }) => pressed && st.pressed} accessibilityLabel={sat ? 'Passer au plan' : 'Passer en vue satellite'}>
           <Glass radius={24} style={st.round}>
             <Svg width={21} height={21} viewBox="0 0 24 24">
               <Path d="M12 3 2.5 8 12 13l9.5-5z" stroke={ic} strokeWidth={1.8} strokeLinejoin="round" fill={sat ? ic : 'none'} />
               <Path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5" stroke={ic} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
             </Svg>
           </Glass>
-        </Pressable>}
+        </Pressable>
       </View>
       <View style={[st.when, { top: ins.top + 62 }]} pointerEvents="none"><Stamp t={index.spots[0]?.now.t} phase={amb.phase} /></View>
 
@@ -284,7 +297,7 @@ export default function MapScreen() {
           </Glass>
         </Pressable>
       </View>
-      {offline && <View pointerEvents="none" style={[st.offline, { bottom: bottom + 52 }]}><Text style={st.offlineT}>Hors connexion : fond de carte peut-être absent</Text></View>}
+      {(offline || (useML && mapFail)) && <View pointerEvents="none" style={[st.offline, { bottom: bottom + 52 }]}><Text style={st.offlineT}>{offline ? 'Hors connexion : fond de carte peut-être absent' : 'Fond de carte indisponible pour le moment'}</Text></View>}
     </View>
   );
 }
@@ -312,6 +325,17 @@ function Values({ mode, s, onDark }: { mode: Mode; s: SpotLite; onDark?: boolean
   );
 }
 
+/** Repère générique : Apple Plans (react-native-maps) ou MapLibre (HoulalahMap.Pin), mêmes vues et mêmes libellés VoiceOver.
+ *  ax = fraction de la largeur w où tombe le point (0,5 = centre). */
+type PinP = { id: string; lat: number; lon: number; ax?: number; w?: number; z?: number; track?: boolean; label: string; onPress: () => void; children: ReactElement };
+type PinC = (p: PinP) => ReactElement;
+function ApplePin({ id, lat, lon, ax = 0.5, z, track, label, onPress, children }: PinP) {
+  return (
+    <Marker identifier={id} coordinate={{ latitude: lat, longitude: lon }} onPress={onPress} tracksViewChanges={track}
+      anchor={{ x: ax, y: 0.5 }} zIndex={z} accessibilityLabel={label}>{children}</Marker>
+  );
+}
+
 /** Revue de René (PR #23) : tracksViewChanges vrai 0,7 s après un changement de l'ASPECT du repère seulement (pas à chaque
  *  déplacement de carte qui fait varier le masquage d'autres repères). */
 function useTrack(sig: string) {
@@ -320,15 +344,14 @@ function useTrack(sig: string) {
   return t;
 }
 
-function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite; mode: Mode; size: number; detail: boolean; fav: boolean; track: boolean; onPress: () => void }) {
+function SpotMark({ Pin, s, mode, size, detail, fav, track, onPress }: { Pin: PinC; s: SpotLite; mode: Mode; size: number; detail: boolean; fav: boolean; track: boolean; onPress: () => void }) {
   const n = s.now, tr = useTrack(`${size}|${detail}|${fav}|${mode}|${n.hs}|${n.tp}|${n.dir}|${n.wind}|${n.wdir}`) || track, wc = windCat(n.wind, n.wdir, s.ori), bg = cellOf(mode, n);
   const label = mode === 'vent'
     ? `${s.name}${fav ? ', favori' : ''}, vent ${n.wind ?? '—'} kilomètres heure, ${sector(n.wdir)}${wc ? ', ' + WIND_WORD[wc] : ''}`
     : `${s.name}${fav ? ', favori' : ''}, houle ${fr(n.hs)} mètre, ${n.tp != null ? Math.round(n.tp) + ' secondes' : ''}, ${sector(n.dir)}`;
   const big = size === 0 && detail, pill = size === 0 || (detail && size === 1), mini = size === (detail ? 2 : 1);
   return (
-    <Marker identifier={`s:${s.slug}`} coordinate={{ latitude: s.lat, longitude: s.lon }} onPress={onPress} tracksViewChanges={tr}
-      anchor={{ x: 0.5, y: 0.5 }} zIndex={fav ? 7 : big ? 6 : pill ? 5 : 1} accessibilityLabel={label}>
+    <Pin id={`s:${s.slug}`} lat={s.lat} lon={s.lon} onPress={onPress} track={tr} z={fav ? 7 : big ? 6 : pill ? 5 : 1} label={label}>
       {big ? (
         <View style={[st.detail, fav && st.favPill]}>
           <Text style={[st.dName, fav && { color: OG.onAbyss }]} numberOfLines={1}>{fav ? '★ ' : ''}{s.name}</Text>
@@ -341,11 +364,11 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
       ) : (
         <View style={st.hit}><View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} /></View>
       )}
-    </Marker>
+    </Pin>
   );
 }
 
-function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode; big: boolean; track: boolean; onPress: () => void }) {
+function ClusterMark({ Pin, c, mode, big, track, onPress }: { Pin: PinC; c: Cluster; mode: Mode; big: boolean; track: boolean; onPress: () => void }) {
   const u = mode === 'vent' ? ' km/h' : mode === 'periode' ? ' s' : ' m';
   const f = (v: number | null) => (v == null ? '—' : mode === 'houle' ? fr(v) : String(Math.round(v)));
   const range = c.min == null ? '—' : f(c.min) === f(c.max) ? `${f(c.max)}${u}` : `${f(c.min)}–${f(c.max)}${u}`;
@@ -353,8 +376,7 @@ function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode;
   const hi = mode === 'vent' ? windCell(c.max) : mode === 'periode' ? periodCell(c.max) : sizeCell(c.max);
   const tr = useTrack(`${big}|${range}|${c.n}|${mode}`) || track;
   return (
-    <Marker identifier={`r:${c.region}`} coordinate={{ latitude: c.lat, longitude: c.lon }} onPress={onPress} tracksViewChanges={tr}
-      anchor={{ x: 0.5, y: 0.5 }} zIndex={5} accessibilityLabel={`${regionName(c.region)}, ${c.n} spots, ${range}. Toucher pour zoomer`}>
+    <Pin id={`r:${c.region}`} lat={c.lat} lon={c.lon} onPress={onPress} track={tr} z={5} label={`${regionName(c.region)}, ${c.n} spots, ${range}. Toucher pour zoomer`}>
       <View style={[st.cluster, !big && st.clusterS]}>
           <LinearGradient colors={[hi, lo]} style={st.cBand} />
           {big ? (
@@ -364,19 +386,18 @@ function ClusterMark({ c, mode, big, track, onPress }: { c: Cluster; mode: Mode;
             </View>
           ) : <Text style={st.cName} numberOfLines={1}>{regionName(c.region)} <Text style={st.cVal}>{range}</Text></Text>}
       </View>
-    </Marker>
+    </Pin>
   );
 }
 
 /** Bouée V2 : pictogramme doré sur abysse (or = mesure réelle), halo STATIQUE en direct (aucune animation dans un repère,
  *  revue de René). size : 0 = signature (nom, hauteur · période), 1 = pictogramme, 2 = petit pictogramme. Largeur fixe
  *  pour que l'ancre tombe au centre du pictogramme. */
-function BuoyMark({ b, f, size, track, onPress }: { b: Buoy; f: Fresh; size: number; track: boolean; onPress: () => void }) {
+function BuoyMark({ Pin, b, f, size, track, onPress }: { Pin: PinC; b: Buoy; f: Fresh; size: number; track: boolean; onPress: () => void }) {
   const tr = useTrack(`${f}|${size}|${b.hs}|${b.tp}|${b.tm}`) || track, d = size === 2 ? 22 : BADGE, w = size === 0 ? BUOY_W : d + 2 * BUOY_PAD;
   return (
-    <Marker identifier={`b:${b.id}`} coordinate={{ latitude: b.lat, longitude: b.lon }} onPress={onPress} tracksViewChanges={tr}
-      anchor={{ x: (BUOY_PAD + d / 2) / w, y: 0.5 }} zIndex={8}
-      accessibilityLabel={`Bouée ${b.name}, mesure ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${f === 'live' ? 'en direct' : f === 'recent' ? 'récente' : 'ancienne'}`}>
+    <Pin id={`b:${b.id}`} lat={b.lat} lon={b.lon} onPress={onPress} track={tr} ax={(BUOY_PAD + d / 2) / w} w={w} z={8}
+      label={`Bouée ${b.name}, mesure ${fr(b.hs)} mètre${perTxt(b) ? ', ' + perTxt(b) : ''}, ${f === 'live' ? 'en direct' : f === 'recent' ? 'récente' : 'ancienne'}`}>
       <View style={{ width: w, height: d + 2 * BUOY_PAD }}>
         <View style={[st.bu, size === 0 && st.buLab]}>
           <BuoyBadge size={d} f={f} />
@@ -388,7 +409,7 @@ function BuoyMark({ b, f, size, track, onPress }: { b: Buoy; f: Fresh; size: num
           )}
         </View>
       </View>
-    </Marker>
+    </Pin>
   );
 }
 
