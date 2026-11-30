@@ -41,7 +41,9 @@ const DETAIL = { w: 132, h: 48 };
 const BADGE = 34, BUOY_W = 150, BUOY_PAD = 3;
 const BUOY_DOT = { w: BADGE, h: BADGE }, BUOY_SMALL = { w: 22, h: 22 };
 const BUOY_SIG = { w: BUOY_W, h: BADGE + 2 * BUOY_PAD, dx: BUOY_W / 2 - (BUOY_PAD + BADGE / 2) };   // pictogramme + étiquette, à droite du point
-const MINI = { w: 60, h: 26 };   // pastille « valeur seule » : la prévision reste lisible quand la place manque (retour iPhone du 29/11)
+// pastille « valeur seule » (avec son unité, comme les autres pastilles) : la prévision reste lisible quand la place manque
+const MINI: Record<Mode, { w: number; h: number }> = { houle: { w: 70, h: 26 }, periode: { w: 60, h: 26 }, vent: { w: 84, h: 26 } };
+const ZONE_PAD = 8;   // marge autour des commandes : aucun repère ne les frôle (retour iPhone du 30/11)
 const CLUSTER = { w: 146, h: 46 }, CLUSTER_S = { w: 150, h: 30 };   // le petit regroupement garde le nom de la région (retour du porteur)
 
 export default function MapScreen() {
@@ -99,17 +101,19 @@ export default function MapScreen() {
     }));
     index.spots.forEach(s => items.push({
       id: `s:${s.slug}`, lat: s.lat, lon: s.lon, prio: (favs.includes(s.slug) ? 1000 : 0) + (val(s) ?? 0),
-      sizes: level === 'near' ? [DETAIL, COMPACT[mode], MINI] : [COMPACT[mode], MINI],
+      sizes: level === 'near' ? [DETAIL, COMPACT[mode], MINI[mode]] : [COMPACT[mode], MINI[mode]],
     }));
     return { px, cl: [] as Cluster[], at: place(items, px, 3) };
   }, [index, level, bucket, mode, width, favs, val, freshKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const bottom = barBottom(ins.bottom) + FLOAT_BAR_H + 8;
   // taille réellement dessinée : spot (index dans ses tailles, -1 = point) ; bouée (0 signature, 1 pictogramme, 2 petit)
-  const spotBox = (k: number) => (k < 0 ? BUOY_SMALL : level === 'near' ? [DETAIL, COMPACT[mode], MINI][k] : [COMPACT[mode], MINI][k]);
+  const spotBox = (k: number) => (k < 0 ? BUOY_SMALL : level === 'near' ? [DETAIL, COMPACT[mode], MINI[mode]][k] : [COMPACT[mode], MINI[mode]][k]);
   const buoySize = (k: number | undefined) => (k == null || k < 0 ? 2 : k);
   const masked = useMemo(() => {
-    const zones: [number, number, number, number][] = [[0, 0, width, ins.top + 6 + 48 + 8 + 28 + 4], [0, height - bottom - 44 - 6, width, height]];
+    // barre d'état + recherche + horodatage en haut ; sélecteur, barre d'onglets (et « Autour de vous », bandeau hors connexion) en bas
+    const low = height - bottom - 44 - (me ? 54 + 100 : offline ? 52 + 26 : 0) - ZONE_PAD;
+    const zones: [number, number, number, number][] = [[0, 0, width, ins.top + 6 + 48 + 8 + 28 + 4 + ZONE_PAD], [0, low, width, height]];
     const hit = (lat: number, lon: number, b: Box) => underControls(screenRect(lat, lon, b, reg, width, height), zones);
     const out: string[] = [], { at, cl } = placed;
     // sous les commandes : le repère n'est PAS monté (rien derrière le verre) ; une bouée dont seule l'étiquette déborde passe
@@ -122,7 +126,7 @@ export default function MapScreen() {
       else if (level !== 'far' && k === 0 && hit(b.lat, b.lon, BUOY_SIG)) out.push(`bl:${b.id}`);
     });
     return out.sort().join('|');
-  }, [placed, reg, width, height, ins.top, bottom, level, mode, index]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [placed, reg, width, height, ins.top, bottom, level, mode, index, me, offline]);   // eslint-disable-line react-hooks/exhaustive-deps
   const isMasked = useMemo(() => new Set(masked ? masked.split('|') : []), [masked]);
 
   const [track, setTrack] = useState(true);
@@ -318,7 +322,7 @@ function SpotMark({ s, mode, size, detail, fav, track, onPress }: { s: SpotLite;
       ) : pill ? (
         <View style={[st.pill, fav && st.favPill]}><Values mode={mode} s={s} onDark={fav} />{fav && <Text style={st.star}>★</Text>}</View>
       ) : mini ? (
-        <View style={[st.mini, fav && st.favPill]}><Swatch color={bg} dir={mode === 'vent' ? n.wdir : mode === 'houle' ? n.dir : null} light /><Text style={[st.v, fav && { color: OG.onAbyss }]}>{mode === 'vent' ? n.wind ?? '—' : mode === 'periode' ? (n.tp != null ? Math.round(n.tp) : '—') : fr(n.hs)}</Text></View>
+        <View style={[st.mini, fav && st.favPill]}><Swatch color={bg} dir={mode === 'vent' ? n.wdir : mode === 'houle' ? n.dir : null} light /><Text style={[st.v, fav && { color: OG.onAbyss }]}>{mode === 'vent' ? n.wind ?? '—' : mode === 'periode' ? (n.tp != null ? Math.round(n.tp) : '—') : fr(n.hs)}<Text style={st.u}>{mode === 'vent' ? ' km/h' : mode === 'periode' ? ' s' : ' m'}</Text></Text></View>
       ) : (
         <View style={st.hit}><View style={[st.dot, { backgroundColor: bg }, fav && st.dotFav]} /></View>
       )}

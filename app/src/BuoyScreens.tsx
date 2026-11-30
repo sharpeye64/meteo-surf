@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import Arrow from './Arrow';
 import { ageTxt, Buoy, buoyFits, dayTxt, BuoySheet, fr, freshOf, hav, Index, isLive, loadBuoy, perTxt, refBuoy, sector, spotPoint } from './data';
 import { useReloaded } from './useReloaded';
@@ -173,7 +173,7 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
   const pad = 40;   // panneau natif : pas de barre d'onglets dessous
   useMinute();
   const { data: d, offline, err } = useReloaded<BuoySheet>(loadBuoy, buoy.slug);   // redemandée au retour (reprise réseau)
-  const L = d?.latest, live = !!(d && L && freshOf({ id: d.id, lim: d.lim, time: L.time, silent: d.silent }) === 'live');
+  const L = d?.latest, f = d && L ? freshOf({ id: d.id, lim: d.lim, time: L.time, silent: d.silent, hs: L.hs }) : 'off', live = f === 'live';
 
   return (
     // Structure de panneau natif (comme src/SpotSheet.tsx, Panel) : une seule liste, racine de l'écran, barre collante et
@@ -181,8 +181,8 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} stickyHeaderIndices={[0]} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
       contentContainerStyle={{ paddingBottom: pad + 10 }}>
       <View style={st.bar}>
+        <Text style={st.barT} numberOfLines={1} accessibilityRole="header">Bouée {buoy.name}</Text>
         <Pressable onPress={onBack} hitSlop={10} style={st.round} accessibilityLabel="Fermer"><Text style={st.roundT}>×</Text></Pressable>
-        <View style={st.pill}><Text style={st.pillT} numberOfLines={1}>Bouée {buoy.name}</Text></View>
       </View>
       {!d ? (
         <View style={{ alignItems: 'center', paddingTop: 40 }}>
@@ -195,7 +195,7 @@ export function BuoyPage({ buoy, onBack, onSpot }: { buoy: Buoy; onBack: () => v
             <LinearGradient pointerEvents="none" colors={ABYSS_GRADIENT} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
             <View style={st.nowRow}>
               <View style={[st.lamp, !live && { backgroundColor: OG.onAbyss3 }]} />
-              <Text style={[st.nowT, !live && ['old', 'off'].includes(freshOf({ id: d.id, lim: d.lim, time: L!.time, silent: d.silent })) && { color: '#ffb38a' }]}>{live ? 'EN DIRECT' : 'DERNIÈRE MESURE'} · {ageTxt(L!.time).toUpperCase()}</Text>
+              <Text style={[st.nowT, (f === 'old' || f === 'off') && { color: '#ffb38a' }]}>{STATUS[f].toUpperCase()} · {ageTxt(L!.time).toUpperCase()}</Text>
               <View style={{ flex: 1 }} />
               <Info lines={[`${d.sub}.`, 'Hauteur significative mesurée en mer par la bouée : ce n’est pas la taille des vagues au bord.']} />
             </View>
@@ -284,13 +284,20 @@ function Chart({ d }: { d: BuoySheet }) {
   const X = (t: number) => P.l + ((t - t0) / (t1 - t0)) * (W - P.l - P.r), Y = (h: number) => H - P.b - (h / hmax) * (H - P.t - P.b);
   const line = (pts: { t: string; hs: number | null }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(ts(p.t)).toFixed(1)},${Y(p.hs!).toFixed(1)}`).join(' ');
   const xn = X(now), ticks = [0, hmax / 2, hmax].map(v => Math.round(v * 2) / 2);
+  const cut = mod.findIndex(m => ts(m.t) >= now), past = cut < 0 ? mod : mod.slice(0, cut + 1), next = cut < 0 ? [] : mod.slice(Math.max(0, cut - 1));
   return (
     <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: 10 }} accessibilityLabel={`Hauteur mesurée sur 24 heures, de ${fr(Math.min(...obs.map(o => o.hs!)))} à ${fr(Math.max(...obs.map(o => o.hs!)))} mètre, puis prévision sur 24 heures`}>
       {ticks.map(v => <Line key={v} x1={P.l} x2={W - P.r} y1={Y(v)} y2={Y(v)} stroke={C.line} strokeWidth={1} />)}
       {ticks.map(v => <SvgText key={'t' + v} x={2} y={Y(v) + 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>{fr(v)}</SvgText>)}
+      {/* chevauchement clarifié (retour du 30/11) : à gauche ce qui a été MESURÉ, à droite ce qui est PRÉVU ; la prévision des
+          dernières 24 h reste en pâle, seulement pour comparer avec la mesure */}
+      <Rect x={xn} y={P.t} width={W - P.r - xn} height={H - P.t - P.b} fill={C.ink} opacity={0.04} />
+      <SvgText x={P.l + 2} y={P.t + 9} fontSize={9.5} fontFamily={F.tX} fill={C.measure} letterSpacing={0.6}>MESURÉ</SvgText>
+      <SvgText x={xn + 6} y={P.t + 9} fontSize={9.5} fontFamily={F.tX} fill={C.ink2} letterSpacing={0.6}>PRÉVU</SvgText>
       <Line x1={xn} x2={xn} y1={P.t} y2={H - P.b} stroke={C.ink3} strokeDasharray="2,4" />
       {/* D4 / D11 : MESURÉ en or (trait plein), PRÉVU en bleu nuit pointillé */}
-      {mod.length > 1 && <Path d={line(mod)} stroke={C.ink} strokeWidth={1.8} strokeDasharray="5,4" fill="none" opacity={0.75} />}
+      {past.length > 1 && <Path d={line(past)} stroke={C.ink} strokeWidth={1.4} strokeDasharray="3,4" fill="none" opacity={0.3} />}
+      {next.length > 1 && <Path d={line(next)} stroke={C.ink} strokeWidth={1.8} strokeDasharray="5,4" fill="none" opacity={0.8} />}
       <Path d={line(obs)} stroke={C.measure} strokeWidth={2.6} fill="none" strokeLinejoin="round" />
       <Circle cx={X(ts(obs[obs.length - 1].t))} cy={Y(obs[obs.length - 1].hs!)} r={4} fill={C.measure} />
       <SvgText x={P.l} y={H - 4} fontSize={10} fontFamily={F.tB} fill={C.ink3}>{`hier ${hhIn(t0, tz)}`}</SvgText>
@@ -334,7 +341,8 @@ const st = themed(() => StyleSheet.create({
   subOld: { color: C.warn },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   metaT: { fontFamily: F.tB, fontSize: 11.5, color: C.ink2 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8, backgroundColor: C.bg },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10, backgroundColor: C.bg },
+  barT: { flex: 1, fontFamily: F.num, fontSize: 22, color: C.ink, letterSpacing: -0.6 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   roundT: { fontFamily: F.tX, fontSize: 24, color: C.ink, marginTop: -2 },
   pill: { flex: 1, height: 40, borderRadius: 20, backgroundColor: C.card, justifyContent: 'center', paddingHorizontal: 16 },
