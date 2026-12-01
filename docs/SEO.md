@@ -25,6 +25,8 @@
 
 ## Historique des audits et actions
 
+Le [chantier des fiches spots](audit-seo-spots-2026-12-01.md) couvre les 214 URL et teste trois pilotes avant extension.
+
 - **1er décembre 2026** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md).
 
 | Date | Document | Contenu |

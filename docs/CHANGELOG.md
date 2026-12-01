@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 1er décembre 2026 — Pilotes SEO/GEO des spots
+
+- [Audit des 214 fiches](audit-seo-spots-2026-12-01.md). Les fiches pilotes Lacanau-Océan, Mundaka et Supertubos affichent des prévisions datées pour le jour et le lendemain et des repères locaux sourcés.
+
 ## 1er décembre 2026 — Pilote SEO/GEO Anglet
 
 - Généralisation aux 22 fiches : métadonnées stables, relevés accessibles en HTML, couverture réelle dans le Dataset, horaires des prévisions et alternatives datées. Voir le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md).

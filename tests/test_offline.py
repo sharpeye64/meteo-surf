@@ -255,7 +255,7 @@ _nb = len(data["coast"]) + len(data["offshore"]) + (1 if (data.get("gascogne") o
 assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12, sm.count("<url>")
 assert "Sitemap:" in (config.OUT_DIR / "robots.txt").read_text()
 pg = (config.OUT_DIR / "spots" / "lacanau" / "index.html").read_text(encoding="utf-8")
-assert "<h1>Prévisions surf à Lacanau</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
+assert "<h1>Prévisions surf à Lacanau-Océan</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
 assert "Houlalah" in (config.OUT_DIR / "spots" / "index.html").read_text(encoding="utf-8")
 for _slug in ("comment-ca-marche", "mentions-legales", "confidentialite"):
     assert "<h1>" in (config.OUT_DIR / _slug / "index.html").read_text(encoding="utf-8"), _slug
@@ -296,16 +296,25 @@ for _age, _live, _warning in [(0, True, False), (1, False, False), (3, False, Tr
 _off = buoy_page(config.SITE_URL, {**_b, "silent": True, "obs": []}, _stations, _near, _t)
 assert 'data-silent="true"' in _off and 'class="live off"' in _off and 'class="buoy-age"' in _off
 assert '"@type": "Dataset"' not in _off and '<table' not in _off and 'Aucun historique' in _off
-assert "Heure par heure" in pg and "Marées à Lacanau" in pg, "page spot : heure par heure et marées"
+assert "Prévisions par créneau" in pg and "Marées à Lacanau" in pg, "page spot : créneaux et marées"
 # Fiches SEO : distinguer synthèse journalière, mesure en mer et disponibilité des marées.
 assert "entre 7 h et 20 h" in pg
-assert "hauteur significative médiane" in pg or "Synthèse de la journée indisponible" in pg
+assert "hauteur significative médiane" in pg or "Synthèse du jour indisponible" in pg
 assert 'class="spot-observation"' in pg and "pas la taille des vagues au bord" in pg
 assert "Observation en mer" in pg and "Comprendre ce relevé" in pg
 assert "CANDHIS" in pg or "Météo-France" in pg or "Copernicus" in pg
 assert _re.search(r'<time datetime="[^"]+[+-]\d\d:\d\d">', pg)
 _ptpg = (config.OUT_DIR / "spots" / "supertubos" / "index.html").read_text(encoding="utf-8")
 assert "Marées et coefficients non disponibles" in _ptpg
+_mundaka = (config.OUT_DIR / "spots" / "mundaka" / "index.html").read_text(encoding="utf-8")
+for _pilot, _pilot_slug, _source in [(pg, "lacanau", "www.lacanau.fr"),
+                                    (_mundaka, "mundaka", "tourism.euskadi.eus"),
+                                    (_ptpg, "supertubos", "apambiente.pt")]:
+    assert f'rel="canonical" href="{config.SITE_URL}/spots/{_pilot_slug}/"' in _pilot
+    assert f'href="https://{_source}/' in _pilot and "Sources et méthode de prévision" in _pilot
+    assert "Prévisions du jour et du lendemain</h2>" in _pilot
+    assert _re.search(r'<time datetime="\d{4}-\d{2}-\d{2}">', _pilot)
+assert '"addressLocality": "Peniche"' in _ptpg and "heure d&#x27;Espagne" in _mundaka
 assert "heure du Portugal" in _ptpg
 assert "marée" not in _re.search(r"<title>(.*?)</title>", _ptpg).group(1).lower()
 assert "<th>Coef.</th>" not in _ptpg

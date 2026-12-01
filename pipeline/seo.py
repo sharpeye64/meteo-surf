@@ -10,7 +10,7 @@ import re
 import shutil
 import statistics
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import config, timefmt
 from .seotext import fit, fit_desc
@@ -272,6 +272,34 @@ def profile_html(sp, t):
             '<p class="muted">Repères indicatifs, à confirmer sur place : fonds, courants et dangers changent avec les tempêtes et les saisons.</p>')
 
 
+SPOT_SEO_PILOTS = {
+    "lacanau": (
+        "Lacanau-Océan", "Lacanau", "Gironde",
+        "Cette fiche concerne le littoral de Lacanau-Océan, distinct du lac et du bourg de Lacanau.",
+        "Ville de Lacanau", "https://www.lacanau.fr/lacanau/3-poles-3-ambiances/",
+    ),
+    "mundaka": (
+        "Mundaka", "Mundaka", "Biscaye",
+        "Le spot est à l’embouchure de la ria de Gernika, dans le Pays basque espagnol. Le fond varie au cours de l’année.",
+        "Tourisme Euskadi", "https://tourism.euskadi.eus/webtur00-content/en/contenidos/informacion/playas_euskadi/en_playas/mundaka-ficha2.html",
+    ),
+    "supertubos": (
+        "Supertubos (Peniche)", "Peniche", "Leiria",
+        "Supertubos est le nom usuel de la plage de Medão, à Peniche.",
+        "Agence portugaise de l’environnement", "https://apambiente.pt/sites/default/files/_SNIAMB_A_APA/Comunicacao/Epoca_balnear/PerfisAB/ARH_TejoOeste/PerfisAguasBalneares/PENICHE/MedaoSupertubos_PTCF2K.pdf",
+    ),
+}
+
+
+def pilot_forecast(row):
+    day = datetime.fromisoformat(row["date"])
+    period = f" · période médiane {fr(row['tp'], 0)} s" if row["tp"] is not None else ""
+    direction = f" · direction moyenne {sector(row['dir'])}" if row["dir"] is not None else ""
+    wind = f" · vent médian {fr(row['wind'], 0)} km/h" if row["wind"] is not None else ""
+    return (f'<p><strong><time datetime="{row["date"]}">{row["label"]} {day:%d/%m/%Y}</time></strong> '
+            f'· hauteur significative médiane {fr(row["hs"])} m{period}{direction}{wind}.</p>')
+
+
 def spot_page(site, sp, spots_meta, payload, now, og_image=None):
     name, slug = sp["name"], sp["slug"]
     rows = sp["rows"]
@@ -293,6 +321,20 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
     desc = fit_desc(f"Prévisions surf à {name} ({where}) sur 7 jours. {detail} Observations des bouées lorsqu’elles sont disponibles.",
                     f"Prévisions surf à {name} ({where}) sur 7 jours. {detail}",
                     f"Prévisions surf à {name} : {suffix} sur 7 jours.")
+    pilot = SPOT_SEO_PILOTS.get(slug)
+    locality, region = sp["commune"], sp["region"]
+    local_context = ""
+    week_heading = "La semaine à"
+    if pilot:
+        display, locality, region, text, publisher, source = pilot
+        full = display
+        title = fit(f"Prévisions surf {display} – {suffix}", f"Météo surf {display} – Houle et vent")
+        intent = "Houle, vent et horaires de marée indicatifs" if has_tides else "Houle et vent"
+        desc = fit_desc(f"Prévisions surf à {display}, {region}. {intent}, synthèse datée et créneaux à l’heure locale.",
+                        f"Prévisions surf à {display}. {intent} et synthèse datée à l’heure locale.")
+        local_context = (f'\n<p>{esc(text)} <a href="{esc(source)}">{esc(publisher)}</a>.</p>'
+                         '\n<p class="muted"><a href="../../comment-ca-marche/">Sources et méthode de prévision</a></p>')
+        week_heading = "Houle et vent sur la semaine à"
     canonical = f"{site}/spots/{slug}/"
     app = f"../../?spot={slug}"
     trs = "".join(
@@ -305,6 +347,13 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
             f"{' · direction moyenne ' + sector(t['dir']) if t['dir'] is not None else ''}, vent médian {fr(t['wind'], 0)} km/h"
             f"{' · ' + sector(t['wdir']) if t['wdir'] is not None else ''}."
             ) if t else "Synthèse de la journée indisponible. Consulte les créneaux disponibles ci-dessous."
+    summary = f'<p class="lead">{lead}</p>'
+    if pilot:
+        next_day = (local_now.date() + timedelta(days=1)).isoformat()
+        tomorrow = next((r for r in rows if r["date"] == next_day), None)
+        summary = '<h2>Prévisions du jour et du lendemain</h2>'
+        summary += pilot_forecast(t) if t else '<p>Synthèse du jour indisponible dans cette édition.</p>'
+        summary += pilot_forecast(tomorrow) if tomorrow else '<p>Synthèse du lendemain indisponible dans cette édition.</p>'
     buoy_line = ""
     try:
         g = payload.get("gascogne") or {}
@@ -363,7 +412,8 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
         ws = lambda r: WIND_WORD.get(wind_for_spot(r["w"], r["wd"], sp.get("ori")), "—")
         hrs = "".join(f"<tr><td>{r['h']} h</td><td>{fr(r['hs'])} m</td><td>{fr(r['tp'], 0)} s {sector(r['dir']) or ''}</td>"
                       f"<td>{fr(r['w'], 0)} km/h {sector(r['wd']) or ''}{(' (raf. ' + fr(r['gust'], 0) + ')') if r.get('gust') is not None else ''}</td><td>{ws(r)}</td></tr>" for r in hh["rows"])
-        hours_html = (f'<h2>Heure par heure {lab} ({DAYS[hd.weekday()]} {hd:%d/%m})</h2>'
+        hours_heading = "Prévisions par créneau" if pilot else f"Heure par heure {lab}"
+        hours_html = (f'<h2>{hours_heading} ({DAYS[hd.weekday()]} {hd:%d/%m})</h2>'
                       f'<table><thead><tr><th>Heure</th><th>Houle</th><th>Période</th><th>Vent</th><th>Pour ce spot</th></tr></thead><tbody>{hrs}</tbody></table>'
                       f'<p class="muted">Toutes les 3 heures. « Pour ce spot » : le vent rapporté à l’orientation de {esc(name)} (face au {sector(sp["ori"]) if sp.get("ori") is not None else "large"}). Le détail heure par heure, les modèles et la bouée : <a href="{app}">prévision complète</a>.</p>')
     td = sp.get("tides") or {}
@@ -374,11 +424,11 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
                       f'<table><thead><tr><th>Jour</th><th>Pleine mer</th><th>Basse mer</th><th>Coef.</th></tr></thead><tbody>{trw}</tbody></table>'
                       f'<p class="muted">Horaires indicatifs calculés pour {esc(td["port"]) if td.get("port") else "le port de référence"} (port de référence du spot).</p>')
     body = f"""<h1>Prévisions surf à {esc(full)}</h1>
-<p class="lead">{lead}</p>
+{summary}
 <p class="muted">Synthèse des prévisions entre 7 h et 20 h, à l’heure locale du spot. Hauteur significative au large, pas au déferlement.</p>
 <p><a class="cta" href="{app}">Voir les prévisions heure par heure</a></p>
-<p class="muted">{(esc(sp['type']) + ' · fond de ' + esc(sp['bottom'].lower()) + ' · ') if sp.get('type') and sp.get('bottom') else ''}{esc(sp['commune'])}, {esc(sp['region'])}. Données générées le <time datetime="{esc(timefmt.fmt(generated, tz))}">{local_now:%d/%m/%Y à %Hh%M}</time> ({esc(timefmt.tz_label(tz))}).</p>
-{buoy_line}<h2>La semaine à {esc(name)}</h2>
+<p class="muted">{(esc(sp['type']) + ' · fond de ' + esc(sp['bottom'].lower()) + ' · ') if sp.get('type') and sp.get('bottom') else ''}{esc(locality)}, {esc(region)}. Données générées le <time datetime="{esc(timefmt.fmt(generated, tz))}">{local_now:%d/%m/%Y à %Hh%M}</time> ({esc(timefmt.tz_label(tz))}).</p>{local_context}
+{buoy_line}<h2>{week_heading} {esc(name)}</h2>
 <table><thead><tr><th>Jour</th><th>Houle</th><th>Période</th><th>Vent</th>{"<th>Coef.</th>" if has_tides else ""}</tr></thead><tbody>{trs}</tbody></table>
 {"" if has_tides else '<p class="muted">Marées et coefficients non disponibles pour ce spot sur Houlalah.</p>'}
 <p class="muted"><a href="../../guide/comprendre-la-houle/">Comprendre la hauteur, la période et la direction de houle</a></p>
@@ -390,7 +440,7 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
         {"@context": "https://schema.org", "@type": "WebPage", "name": title, "description": desc, "url": canonical, "inLanguage": "fr",
          "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"},
          "about": {"@type": "Place", "name": f"{name} (spot de surf)", "geo": {"@type": "GeoCoordinates", "latitude": sp["lat"], "longitude": sp["lon"]},
-                   "address": {"@type": "PostalAddress", "addressLocality": sp["commune"], "addressRegion": sp["region"], "addressCountry": country_of(sp["region"])}},
+                   "address": {"@type": "PostalAddress", "addressLocality": locality, "addressRegion": region, "addressCountry": country_of(sp["region"])}},
          "dateModified": timefmt.fmt(generated, tz)},
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
