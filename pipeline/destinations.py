@@ -115,6 +115,7 @@ def render(city, spots, payload, now, site):
 {_tides(local, day)}
 {_observations(city, local, payload)}
 <p class="muted"><a href="../{region['slug']}/">Comparer les autres spots {esc(region['in'])}</a> ·
+<a href="../guide/vent-maree-surf/">Lire le vent et la marée au bord</a> ·
 <a href="../comment-ca-marche/">Sources et méthode de prévision</a>.</p>"""
     collection = {"@context": "https://schema.org", "@type": "CollectionPage", "name": city.title,
                   "description": city.description, "url": canonical, "inLanguage": "fr",

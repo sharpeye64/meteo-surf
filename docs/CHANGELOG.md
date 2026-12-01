@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 1er décembre 2026 — Guides scientifiques et SEO/GEO
+
+- [Audit et architecture des guides](audit-seo-geo-guides.md). Trois guides consolidés, cas d’archive Gascogne traçable, guide vent et marée, dates éditoriales et liens de retour sur les 18 spots des destinations pilotes. [Suivi SEO/GEO](suivi-seo-geo-guides.md).
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.
