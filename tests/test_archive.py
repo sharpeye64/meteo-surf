@@ -159,8 +159,13 @@ for _ in range(2):
     build.archive_pass(meta, gascogne, coast, offshore, PTS, weights, marc_buoys, mtimes, 1.2, gas_obs_t, gen)
 lines = archive.read(d)
 eq("3. deux passages dans la même heure → une seule ligne v2", len(lines), 1)
-eq("3. … et un seul ajout dans chaque ancien fichier", (len(history._read_runs(d, "2026-01-01")), len((d / "runs" / f"{gen.tz_convert(config.TIMEZONE):%Y-%m}.jsonl").read_text().splitlines()) - (3 if f"{gen.tz_convert(config.TIMEZONE):%Y-%m}" == "2026-11" else 0)),
-   (3 if f"{gen.tz_convert(config.TIMEZONE):%Y-%m}" == "2026-11" else 1, 1))
+issued_month = gen.tz_convert(config.TIMEZONE).strftime("%Y-%m")
+for folder in ("runs", "coast_runs"):
+    target = d / folder / f"{issued_month}.jsonl"
+    previous = before.get(target, (b"", None))[0]
+    eq(f"3. un seul ajout physique dans {folder}", len(target.read_bytes().splitlines()) - len(previous.splitlines()), 1)
+eq("3. un seul passage unique ajouté dans runs/", len(history._read_runs(d, "")), 3)
+eq("3. un seul passage unique ajouté dans coast_runs/", len(history.read_coast_runs(d)), 3)
 eq("3. requêtes : une par modèle pour les 22 bouées (best match + MF + 2 noms EWAM refusés + ECMWF + GFS), 2e passage : aucune",
    calls, ["best match", "meteofrance_wave", "ewam", "dwd_ewam", "ecmwf_wam", "ncep_gfswave025"])
 jl = {f: b for f, (b, _h) in before.items() if f.suffix == ".jsonl"}
@@ -229,7 +234,7 @@ eq("4. version du moteur notée", ln["engine"]["melange"], melange.VERSION)
 eq("4. pas la prévision publiée : périmètre écrit", ln["scope"].startswith("points des bouées"), True)
 
 # ---------- 5. Anciens formats : même contenu qu'avant (mêmes règles de découpe) ----------
-rec = [json.loads(x) for x in (d / "runs").glob("*.jsonl").__next__().read_text().splitlines()][-1]
+rec = [json.loads(x) for x in (d / "runs" / f"{issued_month}.jsonl").read_text().splitlines()][-1]
 eq("5. runs/ : Gascogne, modèles présents (GFS terre exclu comme avant)", sorted(rec["models"]), ["ecmwf", "mfwam"])
 crec = history.read_coast_runs(d)[-1]
 eq("5. coast_runs/ : bouées vivantes seulement, hauteur/période/direction", (sorted(crec["b"]), sorted(crec["b"]["03302"])), (["03302", "06402", "6200024"], ["dir", "hs", "tp"]))
