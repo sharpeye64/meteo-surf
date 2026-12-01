@@ -42,7 +42,7 @@ def _json(path, errors, label):
 
 def check(site_dir, max_age_h=3.0):
     """Retourne (ok, rapport). rapport = {errors, warnings, counts}."""
-    from pipeline import appdata, bouees, config, pages, zones
+    from pipeline import appdata, bouees, config, destinations, pages, zones
     from pipeline.safe import secret_values
     from pipeline.seo import paris_now, slugify
     d = Path(site_dir)
@@ -148,6 +148,7 @@ def check(site_dir, max_age_h=3.0):
     # 3. pages : adresses attendues dérivées du catalogue, des zones, des pages de texte et des bouées réelles
     regions = {s["region"] for s in catalogue}
     exp_paths = {"spots"} | {f"spots/{s}" for s in exp_spots} | {z["slug"] for z in zones.ZONES if z["key"] in regions} | {p["slug"] for p in pages.ALL}
+    exp_paths.update(city.slug for city in destinations.CITIES if destinations.city_spots(city, catalogue))
     if fc:
         bl = bouees.collect(fc)
         if bl:

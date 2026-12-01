@@ -73,6 +73,7 @@ results = [
     case("échec des pages bouées (exception)", jset("data/forecast.json", lambda j: j["meta"]["errors"].update(seo_bouees="ValueError")), False, "seo_bouees"),
     case("échec SEO complet (exception)", jset("data/forecast.json", lambda j: j["meta"]["errors"].update(seo="OSError")), False, "seo"),
     case("pages bouées absentes", rm("bouees"), False, "pages absentes"),
+    case("destination Anglet absente", rm("meteo-surf-anglet"), False, "pages absentes"),
     case("une page de spot absente", rm("spots/hossegor-la-graviere" if (base / "spots/hossegor-la-graviere").exists() else "spots/lacanau"), False, "pages absentes"),
     case("une fiche spot de l'appli absente", rm("data/app/spots/lacanau.json"), False, "fiche spot"),
     case("une fiche bouée de l'appli absente", lambda d: next((d / "data/app/bouees").glob("*.json")).unlink(), False, "fiche bouée"),

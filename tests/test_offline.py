@@ -252,7 +252,8 @@ import re as _re
 from pipeline import pages as _content_pages
 sm = (config.OUT_DIR / "sitemap.xml").read_text(encoding="utf-8")
 _nb = len(data["coast"]) + len(data["offshore"]) + (1 if (data.get("gascogne") or {}).get("latest") else 0)   # pages individuelles des bouées (Gascogne comprise)
-assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12, sm.count("<url>")
+from pipeline.destinations import CITIES
+assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12 + len(CITIES), sm.count("<url>")
 assert "Sitemap:" in (config.OUT_DIR / "robots.txt").read_text()
 pg = (config.OUT_DIR / "spots" / "lacanau" / "index.html").read_text(encoding="utf-8")
 assert "<h1>Prévisions surf à Lacanau-Océan</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
@@ -449,9 +450,47 @@ assert "/og/bouees/cap-ferret.png" in (_root / "bouees" / "cap-ferret" / "index.
 print("images de partage OK :", len(list((_root / "og" / "spots").glob("*.png"))), "spots,", len(list((_root / "og" / "bouees").glob("*.png"))), "bouées")
 
 # Pages par zone
-for _z in ("gironde", "landes", "pays-basque"):
-    _h = (_root / f"meteo-surf-{_z}" / "index.html").read_text(encoding="utf-8")
-    assert "<h1>Météo surf" in _h and "Les conditions du jour" in _h and "La semaine" in _h and "/spots/" in _h, _z
+from pipeline import zones
+_region_spots = set()
+for _zone in zones.ZONES:
+    _slug = _zone["slug"]
+    _h = (_root / _slug / "index.html").read_text(encoding="utf-8")
+    assert "<h1>Météo surf" in _h and "par commune et secteur" in _h and "Prévisions des prochains jours" in _h, _slug
+    assert f'rel="canonical" href="{config.SITE_URL}/{_slug}/"' in _h
+    _links = _re.findall(r'<a href="../spots/([^/]+)/">', _h)
+    assert len(_links) == len(set(_links)) and not _region_spots.intersection(_links)
+    _region_spots.update(_links)
+    assert '"@type": "ItemList"' in _h and 'href="../comment-ca-marche/"' in _h
+assert len(_region_spots) == 214
+_landes = (_root / "meteo-surf-landes" / "index.html").read_text(encoding="utf-8")
+_basque = (_root / "meteo-surf-pays-basque" / "index.html").read_text(encoding="utf-8")
+assert 'id="secteur-hossegor"' in _landes
+assert all(f'id="secteur-{s}"' in _basque for s in ("anglet", "biarritz"))
+for _city, _size, _buoy, _parent in zip(CITIES, (9, 4, 5), ("anglet", "anglet", "gascogne"),
+                                       ("meteo-surf-pays-basque", "meteo-surf-pays-basque", "meteo-surf-landes")):
+    _city_html = (_root / _city.slug / "index.html").read_text(encoding="utf-8")
+    assert f'rel="canonical" href="{config.SITE_URL}/{_city.slug}/"' in _city_html
+    assert f"<loc>{config.SITE_URL}/{_city.slug}/</loc>" in sm
+    assert len(_re.findall(r'<a href="../spots/[^/]+/">', _city_html)) == _size
+    assert all(url in _city_html for _, url in _city.sources) and "Orientation indicative" in _city_html
+    assert f'href="../bouees/{_buoy}/"' in _city_html and "../bouees/saint-jean-de-luz/" not in _city_html
+    assert f'href="../{_parent}/"' in _city_html and '"@type": "ItemList"' in _city_html
+    assert 'Marées indicatives pour la date du comparatif' in _city_html
+    _parent_html = (_root / _parent / "index.html").read_text(encoding="utf-8")
+    assert f'href="../{_city.slug}/"' in _parent_html
+_zone = next(z for z in zones.ZONES if z["key"] == "Portugal Centre")
+_r = dict(date="2026-03-28", hs=1.5, tp=8, dir=270, wind=10, wdir=270)
+_spots = [
+    dict(name="Supertubos", slug="supertubos", region=_zone["key"], commune="Supertubos", lat=39.3, lon=-9.4, rows=[_r]),
+    dict(name="Baleal", slug="baleal", region=_zone["key"], commune="Baleal", lat=39.4, lon=-9.4,
+         rows=[{**_r, "date": "2026-03-29", "hs": 9.0}]),
+]
+_zone_html = zones._zone_pages(_zone, _spots, {"meta": {"generated": "2026-03-28T22:00+00:00"}},
+                              parse("2026-03-28T23:10+00:00"), config.SITE_URL)
+_day_table = _zone_html.split('<h2>Prévisions du', 1)[1].split('</table>', 1)[0]
+assert 'datetime="2026-03-28"' in _day_table and 'id="secteur-peniche-et-baleal"' in _day_table
+assert "1,5 m" in _day_table and "9,0 m" not in _day_table and "Prévision indisponible" in _day_table
+assert 'datetime="2026-03-28T22:00+00:00"' in _zone_html
 assert "Météo surf Landes : 25 spots" in (_root / "meteo-surf-landes" / "index.html").read_text(encoding="utf-8")
 print("pages par zone OK")
 

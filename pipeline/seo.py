@@ -114,7 +114,7 @@ def tide_days(sp, coef):
     for date in sorted(by)[:7]:
         d = datetime.strptime(date, "%Y-%m-%d")
         fmt = lambda x: f"{int(x['t'][11:13])} h {x['t'][14:16]}" + (f" ({fr(x['h'])} m)" if x.get("h") is not None else "")
-        rows.append({"label": DAYS[d.weekday()].capitalize(), "dm": d.strftime("%d/%m"),
+        rows.append({"date": date, "label": DAYS[d.weekday()].capitalize(), "dm": d.strftime("%d/%m"),
                      "pm": [fmt(x) for x in by[date] if x["type"] == "PM"], "bm": [fmt(x) for x in by[date] if x["type"] == "BM"],
                      "coef": max(coef.get(date) or [0]) or None})
     return {"port": t.get("label"), "rows": rows}
