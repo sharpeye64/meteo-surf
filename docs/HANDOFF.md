@@ -4,6 +4,9 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point SEO/GEO
 
+- **Chantier spots** — [Audit des 214 fiches et trois pilotes](audit-seo-spots-2026-12-01.md), sur `codex/seo-spots-v2`. Priorisation qualitative à recaler avec l’export Search Console.
+- **PR #32 en revue** — [Gabarit commun](strategie-seo-spots.md) activé sur les 214 fiches de la branche et repères sourcés sur dix spots. [Suivi Search Console à J+7, J+14 et J+28](suivi-seo-spots-j7-j14-j28.md).
+
 - La PR #31 étend le pilote aux 22 fiches. Le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md) part de la référence Search Console du 1er décembre et distingue les vérifications à J+7, J+14 et J+28. En attente de validation de publication.
 
 - **Pilote Anglet (1er décembre)** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md). Métadonnées stables, historique accessible et raccourci vers les spots. Branche de revue `codex/seo-bouees-v2`.

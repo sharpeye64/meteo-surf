@@ -255,7 +255,7 @@ _nb = len(data["coast"]) + len(data["offshore"]) + (1 if (data.get("gascogne") o
 assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12, sm.count("<url>")
 assert "Sitemap:" in (config.OUT_DIR / "robots.txt").read_text()
 pg = (config.OUT_DIR / "spots" / "lacanau" / "index.html").read_text(encoding="utf-8")
-assert "<h1>Prévisions surf à Lacanau</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
+assert "<h1>Prévisions surf à Lacanau-Océan</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
 assert "Houlalah" in (config.OUT_DIR / "spots" / "index.html").read_text(encoding="utf-8")
 for _slug in ("comment-ca-marche", "mentions-legales", "confidentialite"):
     assert "<h1>" in (config.OUT_DIR / _slug / "index.html").read_text(encoding="utf-8"), _slug
@@ -296,20 +296,73 @@ for _age, _live, _warning in [(0, True, False), (1, False, False), (3, False, Tr
 _off = buoy_page(config.SITE_URL, {**_b, "silent": True, "obs": []}, _stations, _near, _t)
 assert 'data-silent="true"' in _off and 'class="live off"' in _off and 'class="buoy-age"' in _off
 assert '"@type": "Dataset"' not in _off and '<table' not in _off and 'Aucun historique' in _off
-assert "Heure par heure" in pg and "Marées à Lacanau" in pg, "page spot : heure par heure et marées"
+assert "Prévisions par créneau" in pg and "Marées à Lacanau" in pg, "page spot : créneaux et marées"
 # Fiches SEO : distinguer synthèse journalière, mesure en mer et disponibilité des marées.
 assert "entre 7 h et 20 h" in pg
-assert "hauteur significative médiane" in pg or "Synthèse de la journée indisponible" in pg
+assert "hauteur significative médiane" in pg or "Synthèse du jour indisponible" in pg
 assert 'class="spot-observation"' in pg and "pas la taille des vagues au bord" in pg
 assert "Observation en mer" in pg and "Comprendre ce relevé" in pg
 assert "CANDHIS" in pg or "Météo-France" in pg or "Copernicus" in pg
 assert _re.search(r'<time datetime="[^"]+[+-]\d\d:\d\d">', pg)
 _ptpg = (config.OUT_DIR / "spots" / "supertubos" / "index.html").read_text(encoding="utf-8")
 assert "Marées et coefficients non disponibles" in _ptpg
+_mundaka = (config.OUT_DIR / "spots" / "mundaka" / "index.html").read_text(encoding="utf-8")
+for _pilot, _pilot_slug, _source in [(pg, "lacanau", "www.lacanau.fr"),
+                                    (_mundaka, "mundaka", "tourism.euskadi.eus"),
+                                    (_ptpg, "supertubos", "apambiente.pt")]:
+    assert f'rel="canonical" href="{config.SITE_URL}/spots/{_pilot_slug}/"' in _pilot
+    assert f'href="https://{_source}/' in _pilot and "Sources et méthode de prévision" in _pilot
+    assert "Prévisions à court terme</h2>" in _pilot and "<title>Météo surf " in _pilot
+    assert _re.search(r'<time datetime="\d{4}-\d{2}-\d{2}">', _pilot)
+assert '"addressLocality": "Peniche"' in _ptpg and "heure d&#x27;Espagne" in _mundaka
 assert "heure du Portugal" in _ptpg
 assert "marée" not in _re.search(r"<title>(.*?)</title>", _ptpg).group(1).lower()
 assert "<th>Coef.</th>" not in _ptpg
 assert _re.search(r'"dateModified": "[^"]+\+00:00"', _ptpg)
+from pipeline.seo import short_term_summary
+_edition = parse("2026-03-28T22:35+00:00")
+_render = parse("2026-03-28T23:10+00:00")
+_rows = [dict(date=_day, hs=1.2, tp=9, dir=270, wind=10)
+         for _day in ("2026-03-28", "2026-03-29", "2026-03-30")]
+for _zone, _expected in [("Europe/Paris", ("29", "30")),
+                         ("Europe/Madrid", ("29", "30")),
+                         ("Europe/Lisbon", ("28", "29"))]:
+    _brief = short_term_summary(_rows, _render, _zone, _edition)
+    assert _re.findall(r'<time datetime="2026-03-(\d{2})">', _brief) == list(_expected)
+    assert "aujourd" not in _brief and "demain" not in _brief
+    assert "Date de génération" not in _brief and "Données de prévision générées le" in _brief
+_late = short_term_summary(_rows, parse("2026-03-30T00:10+01:00"), "Europe/Lisbon", _edition)
+assert 'datetime="2026-03-31"' in _late and _late.count("Synthèse indisponible") == 1
+_expired = short_term_summary(_rows, parse("2026-04-04T00:10+01:00"), "Europe/Lisbon", None)
+assert _expired.count("Synthèse indisponible") == 2 and "Date de génération" in _expired
+_cached = short_term_summary(_rows, _render, "Europe/Madrid", _edition, parse("2026-03-28T15:00+00:00"))
+assert 'datetime="2026-03-28T16:00+01:00"' in _cached and "Collecte des prévisions la plus ancienne" in _cached
+
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+from pipeline.seo import SPOT_LOCAL_CONTENT
+_urls = {el.text for el in ElementTree.fromstring(sm).iter() if el.tag.endswith("}loc")}
+_spot_urls = sorted(u for u in _urls if _re.search(r"/spots/[^/]+/$", u))
+assert len(_spot_urls) == len(data["spots"]) == 214
+_titles = set()
+for _url in _spot_urls:
+    _slug = _url.rstrip("/").rsplit("/", 1)[1]
+    _html_spot = (config.OUT_DIR / "spots" / _slug / "index.html").read_text(encoding="utf-8")
+    assert f'rel="canonical" href="{_url}"' in _html_spot
+    assert _html_spot.count("<h1>") == 1 and _html_spot.count('<h2>Prévisions à court terme</h2>') == 1
+    _title_text = _re.search(r"<title>(.*?)</title>", _html_spot).group(1)
+    assert _title_text.startswith("Météo surf ") and _title_text not in _titles, (_slug, _title_text)
+    _titles.add(_title_text)
+    assert 'href="../../comment-ca-marche/">Sources et méthode de prévision' in _html_spot
+    assert ("<th>Pleine mer</th>" in _html_spot) == ("marée" in _title_text.lower() or
+                                                   "horaires de marée indicatifs" in _html_spot.split("</head>")[0])
+    if _slug in SPOT_LOCAL_CONTENT:
+        assert SPOT_LOCAL_CONTENT[_slug].source in _html_spot
+    for _href in _re.findall(r'<a\b[^>]*\bhref="([^"]+)"', _html_spot):
+        _dest = urlsplit(urljoin(_url, _href))
+        if _dest.netloc == urlsplit(config.SITE_URL).netloc:
+            assert f"{config.SITE_URL}{_dest.path}" in _urls, (_slug, _href)
+assert {u.rstrip("/").rsplit("/", 1)[1] for u in _spot_urls} >= SPOT_LOCAL_CONTENT.keys()
 
 assert "Les bouées" in (config.OUT_DIR / "bouees" / "index.html").read_text(encoding="utf-8")
 # GEO : mesure datée, source visible et distinction entre mer au large et vagues au bord.
