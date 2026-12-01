@@ -4,6 +4,8 @@
 
 ## 1er décembre 2026 — Pilotes SEO/GEO des spots
 
+- Gabarit généralisé aux 214 fiches de la PR #32, avec dix repères locaux vérifiés et un [protocole Search Console](suivi-seo-spots-j7-j14-j28.md). La synthèse distingue dates de validité, génération du fichier et collecte des prévisions.
+
 - Après relecture, les résumés distinguent l’édition des données des dates locales au rendu, et les titres conservent « Météo surf ». Le [plan commun](strategie-seo-spots.md) sépare gabarit et contexte sourcé.
 
 - [Audit des 214 fiches](audit-seo-spots-2026-12-01.md). Les fiches pilotes Lacanau-Océan, Mundaka et Supertubos affichent des prévisions datées pour le jour et le lendemain et des repères locaux sourcés.

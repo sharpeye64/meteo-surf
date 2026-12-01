@@ -10,7 +10,7 @@ import re
 import shutil
 import statistics
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from . import config, timefmt
@@ -215,31 +215,27 @@ def _low(x):
     return x[:1].lower() + x[1:] if x else x
 
 
-def _profile_generic(sp, t):
+def _profile_generic(sp):
     esc = html.escape
     name, ori = sp["name"], sp["ori"]
     off_dir = (ori + 180) % 360
     p = (f"<p><b>{esc(name)}</b> ({esc(sp['region'])}) : la plage fait face au secteur {esc(sector(ori))}. Le vent de terre, qui lisse la surface, "
          f"vient donc du secteur {esc(sector(off_dir))} ; un vent du secteur {esc(sector(ori))} est un vent de mer qui hache les vagues.")
-    if t and t.get("wdir") is not None:
-        d = _angle(t["wdir"], off_dir)
-        kindw = "de terre" if d <= 60 else ("de travers" if d <= 120 else "de mer")
-        p += f" Aujourd'hui, le vent de {fr(t['wind'], 0)} km/h vient du secteur {esc(sector(t['wdir']))} : c'est un vent {kindw} ici."
     p += "</p>"
     items = [("Orientation", f"vers le {sector(ori)}")]
     dl = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in items)
     return (f'<h2>{esc(name)} en bref</h2><dl class="fiche">{dl}</dl>{p}'
-            '<p class="muted">Fiche détaillée (fond, niveau, marée idéale) bientôt disponible. Repères indicatifs, à confirmer sur place.</p>')
+            '<p class="muted">Orientation indicative, à confirmer sur place.</p>')
 
 
-def profile_html(sp, t):
-    """« Le spot en bref » : fiche tirée des champs du spot (orientation, fond, marée, niveau, taille) + lecture des conditions du jour.
-    Rien n'est inventé : tout vient de pipeline/spots.json et des prévisions."""
+def profile_html(sp):
+    """« Le spot en bref » : fiche tirée des champs du spot (orientation, fond, marée, niveau, taille).
+    Rien n'est inventé : tout vient de pipeline/spots.json."""
     esc = html.escape
     name, ori = sp["name"], sp.get("ori")
     off_dir = None if ori is None else (ori + 180) % 360
     if sp.get("generic"):   # spot ajouté sans fiche détaillée : seuls l'orientation et les prévisions sont connus, rien n'est inventé
-        return _profile_generic(sp, t)
+        return _profile_generic(sp)
     kind = _low(sp["type"])
     p1 = (f"<b>{esc(name)}</b> est un spot de type {esc(kind)} à {esc(sp['commune'])} ({esc(sp['region'])}), au fond de {esc(_low(sp['bottom']))}. "
           f"Il fonctionne en général avec une houle de {fr(sp['min'])} à {fr(sp['max'])} m orientée {esc(sp['swell'])}. ")
@@ -258,14 +254,6 @@ def profile_html(sp, t):
     if ori is not None:
         p2 = (f"Le spot est orienté vers le secteur {esc(sector(ori))}. Le vent de terre, qui lisse la surface, vient donc du secteur {esc(sector(off_dir))} ; "
               f"un vent du secteur {esc(sector(ori))} est un vent de mer qui hache les vagues.")
-        if t and t.get("wdir") is not None:
-            d = _angle(t["wdir"], off_dir)
-            kindw = "de terre" if d <= 60 else ("de travers" if d <= 120 else "de mer")
-            p2 += f" Aujourd'hui, le vent de {fr(t['wind'], 0)} km/h vient du secteur {esc(sector(t['wdir']))} : c'est un vent {kindw} ici."
-        if t and t.get("dir") is not None:
-            lo, hi = (247.5, 337.5) if "à" in sp["swell"] else (292.5, 337.5)
-            inw = lo <= t["dir"] % 360 <= hi
-            p2 += (f" La houle arrive du secteur {esc(sector(t['dir']))}, " + ("dans la fenêtre habituelle du spot." if inw else "en dehors de la fenêtre habituelle du spot, ce qui réduit ce qu'elle apporte."))
     items = [("Type", sp["type"]), ("Fond", sp["bottom"]), ("Niveau", lvl or "—"), ("Marée", sp.get("tide") or "—"),
              ("Houle", sp["swell"]), ("Taille", f"{fr(sp['min'])} à {fr(sp['max'])} m")]
     dl = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in items)
@@ -282,8 +270,42 @@ class SpotEditorial(NamedTuple):
     source: str
 
 
-SPOT_SEO_ROLLOUT = frozenset(("lacanau", "mundaka", "supertubos"))
 SPOT_LOCAL_CONTENT = {
+    "la-graviere": SpotEditorial(
+        "La Gravière (Hossegor)", "Soorts-Hossegor", "Landes",
+        "La Gravière fait partie des plages océaniques de Soorts-Hossegor. Cette fiche concerne ce secteur de dunes, distinct des plages du lac.",
+        "Office de tourisme d’Hossegor", "https://www.hossegor.fr/mon-sejour/les-incontournables/les-plages",
+    ),
+    "la-cote-des-basques": SpotEditorial(
+        "La Côte des Basques (Biarritz)", "Biarritz", "Pyrénées-Atlantiques",
+        "À la Côte des Basques, la Ville suspend la baignade à marée haute faute d’accès depuis la plage.",
+        "Ville de Biarritz", "https://www.biarritz.fr/cadre-de-vie-bizi-ingurunea/plages/cote-des-basques",
+    ),
+    "les-cavaliers": SpotEditorial(
+        "Les Cavaliers (Anglet)", "Anglet", "Pyrénées-Atlantiques",
+        "La plage des Cavaliers est bordée au nord par la digue de la Barre. C’est le repère qui la distingue des plages plus au sud d’Anglet.",
+        "Carte de la Ville d’Anglet", "https://carte.anglet.fr/poi/17580/details",
+    ),
+    "la-torche": SpotEditorial(
+        "La Torche (Plomeur)", "Plomeur", "Finistère",
+        "La pointe de la Torche sépare la baie d’Audierne au nord de l’anse de Pors Carn au sud.",
+        "Destination Pays bigouden", "https://www.destination-paysbigouden.com/offres/pointe-de-la-torche-plomeur-fr-5426272/",
+    ),
+    "carcavelos": SpotEditorial(
+        "Carcavelos (Cascais)", "Carcavelos", "Lisbonne",
+        "Dans la commune de Cascais, la plage de Carcavelos s’étend entre le fort de São Julião da Barra et la pointe de Rana.",
+        "Cascais Ambiente", "https://ambiente.cascais.pt/pt/espacos/praias/praia-carcavelos",
+    ),
+    "ribeira-d-ilhas": SpotEditorial(
+        "Ribeira d’Ilhas (Ericeira)", "Ericeira", "Lisbonne",
+        "La plage est à l’embouchure du cours d’eau qui lui donne son nom, à environ 3,5 km d’Ericeira.",
+        "Turismo de Portugal", "https://www.visitportugal.com/pt-pt/content/praia-da-ribeira-dilhas",
+    ),
+    "somo": SpotEditorial(
+        "Somo (Ribamontán al Mar)", "Somo", "Cantabrie",
+        "La plage de Somo fait partie du même cordon sableux que celles d’El Puntal et de Loredo. La fiche désigne le secteur de Somo.",
+        "Office de tourisme de Ribamontán al Mar", "https://turismo.ribamontanalmar.es/bienvenidos-al-mar-de-ribamontan-3/",
+    ),
     "lacanau": SpotEditorial(
         "Lacanau-Océan", "Lacanau", "Gironde",
         "Cette fiche concerne le littoral de Lacanau-Océan, distinct du lac et du bourg de Lacanau.",
@@ -313,19 +335,33 @@ def forecast_summary_row(day, row):
             f'· hauteur significative médiane {fr(row["hs"])} m{period}{direction}{wind}.</p>')
 
 
-def short_term_summary(rows, now, tz, issued):
+def forecast_time(instant, tz):
+    local = instant.astimezone(timefmt.zone(tz))
+    return f'<time datetime="{timefmt.fmt(instant, tz)}">{local:%d/%m/%Y à %Hh%M}</time>'
+
+
+def spot_timestamp(meta, field):
+    value = meta.get(field)
+    try:
+        return timefmt.parse(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def short_term_summary(rows, now, tz, issued, collected=None):
     """Dates locales du rendu et heure d’édition du fichier, indépendantes."""
     instant = now if now.tzinfo else now.replace(tzinfo=timefmt.zone(timefmt.PARIS))
     today = instant.astimezone(timefmt.zone(tz)).date()
     by_day = {row["date"]: row for row in rows}
     summary = '<h2>Prévisions à court terme</h2>'
     if issued is not None:
-        edition = issued.astimezone(timefmt.zone(tz))
-        summary += (f'<p class="muted">Données de prévision générées le '
-                    f'<time datetime="{timefmt.fmt(issued, tz)}">{edition:%d/%m/%Y à %Hh%M}</time> '
+        summary += (f'<p class="muted">Données de prévision générées le {forecast_time(issued, tz)} '
                     f'({html.escape(timefmt.tz_label(tz))}).</p>')
     else:
         summary += '<p class="muted">Date de génération des données de prévision indisponible.</p>'
+    if collected is not None:
+        summary += (f'<p class="muted">Collecte des prévisions la plus ancienne utilisée dans cette édition '
+                    f'le {forecast_time(collected, tz)} ({html.escape(timefmt.tz_label(tz))}).</p>')
     for day in (today, today + timedelta(days=1)):
         summary += forecast_summary_row(day, by_day.get(day.isoformat()))
     return summary
@@ -335,40 +371,25 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
     name, slug = sp["name"], sp["slug"]
     rows = sp["rows"]
     tz = timefmt.spot_tz(sp)
-    raw_issued = (payload.get("meta") or {}).get("generated")
-    generated = timefmt.parse(raw_issued or timefmt.fmt(timefmt.now(), timefmt.PARIS))
-    local_now = generated.astimezone(timefmt.zone(tz))
-    t = next((r for r in rows if r["date"] == local_now.strftime("%Y-%m-%d")), None)
+    meta = payload.get("meta") or {}
+    issued = spot_timestamp(meta, "generated")
+    collected = spot_timestamp(meta, "forecast_fetched")
     has_tides = bool((sp.get("tides") or {}).get("rows"))
     esc = html.escape
-    where = sp["commune"] if sp["commune"] != name else sp["region"]
-    # la commune dans le titre et le h1 : on cherche « météo surf Hossegor » plus souvent que « La Gravière »
-    same = lambda a, b: slugify(a).replace("-", "") in slugify(b).replace("-", "")   # « Vieux-Boucau » est déjà dans « Vieux Boucau »
-    full = f"{name} ({sp['commune']})" if sp["commune"] and not same(sp["commune"], name) else name
-    # « Météo surf » et le nom du spot passent avant la marque : sans place, on retire d'abord « | Houlalah »
-    suffix = "houle, vent et marée" if has_tides else "houle et vent"
-    title = fit(f"Météo surf {full} : {suffix} | {BRAND}", f"Météo surf {full} : {suffix}",
-                f"Météo surf {full} | {BRAND}", f"Météo surf {full}", f"Surf {full}")
-    detail = "Houle, vent, marées et coefficients disponibles." if has_tides else "Houle et vent ; marées non disponibles sur Houlalah."
-    desc = fit_desc(f"Prévisions surf à {name} ({where}) sur 7 jours. {detail} Observations des bouées lorsqu’elles sont disponibles.",
-                    f"Prévisions surf à {name} ({where}) sur 7 jours. {detail}",
-                    f"Prévisions surf à {name} : {suffix} sur 7 jours.")
-    enhanced = slug in SPOT_SEO_ROLLOUT
-    editorial = SPOT_LOCAL_CONTENT.get(slug) if enhanced else None
     locality, region = sp["commune"], sp["region"]
+    # Ajouter la commune lorsqu’elle distingue le spot sans répéter son nom.
+    same = slugify(locality).replace("-", "") in slugify(name).replace("-", "")
+    full = f"{name} ({locality})" if locality and not same else name
     local_context = ""
-    week_heading = "La semaine à"
-    if enhanced:
-        if editorial:
-            full, locality, region = editorial.display, editorial.locality, editorial.region
-            local_context = (f'\n<p>{esc(editorial.fact)} '
-                             f'<a href="{esc(editorial.source)}">{esc(editorial.publisher)}</a>.</p>')
-        title = fit(f"Météo surf {full} – {suffix}", f"Météo surf {full}", f"Météo surf {name}", f"Surf {name}")
-        intent = "Houle, vent et horaires de marée indicatifs" if has_tides else "Houle et vent"
-        desc = fit_desc(f"Prévisions surf à {full}, {region}. {intent}, synthèse datée et créneaux à l’heure locale.",
-                        f"Prévisions surf à {full}. {intent} et synthèse datée à l’heure locale.")
-        local_context += '\n<p class="muted"><a href="../../comment-ca-marche/">Sources et méthode de prévision</a></p>'
-        week_heading = "Houle et vent sur la semaine à"
+    if editorial := SPOT_LOCAL_CONTENT.get(slug):
+        full, locality, region = editorial.display, editorial.locality, editorial.region
+        local_context = (f'\n<p>{esc(editorial.fact)} '
+                         f'<a href="{esc(editorial.source)}">{esc(editorial.publisher)}</a>.</p>')
+    suffix = "houle, vent et marée" if has_tides else "houle et vent"
+    title = fit(f"Météo surf {full} – {suffix}", f"Météo surf {full}", f"Météo surf {name}", f"Surf {name}")
+    intent = "Houle, vent et horaires de marée indicatifs" if has_tides else "Houle et vent"
+    desc = fit_desc(f"Prévisions surf à {full}, {region}. {intent}, synthèse datée et créneaux à l’heure locale.",
+                    f"Prévisions surf à {full}. {intent} et synthèse datée à l’heure locale.")
     canonical = f"{site}/spots/{slug}/"
     app = f"../../?spot={slug}"
     trs = "".join(
@@ -376,14 +397,7 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
         f"<td>{fr(r['wind'], 0)} km/h {sector(r['wdir']) or ''}</td>" + (f"<td>{r['coef'] or '—'}</td>" if has_tides else "") + "</tr>" for r in rows)
     near = sorted((o for o in spots_meta if o["slug"] != slug), key=lambda o: hav(sp, o))[:6]
     nl = "".join(f'<li><a href="../{o["slug"]}/">{esc(o["name"])}<small>{round(hav(sp, o))} km · {esc(o["commune"])}</small></a></li>' for o in near)
-    lead = (f"Prévision du {t['dm']} à <b>{esc(name)}</b> : hauteur significative médiane de <b>{fr(t['hs'])} m</b>, "
-            f"période médiane <b>{fr(t['tp'], 0)} s</b>"
-            f"{' · direction moyenne ' + sector(t['dir']) if t['dir'] is not None else ''}, vent médian {fr(t['wind'], 0)} km/h"
-            f"{' · ' + sector(t['wdir']) if t['wdir'] is not None else ''}."
-            ) if t else "Synthèse de la journée indisponible. Consulte les créneaux disponibles ci-dessous."
-    summary = f'<p class="lead">{lead}</p>'
-    if enhanced:
-        summary = short_term_summary(rows, now, tz, generated if raw_issued else None)
+    summary = short_term_summary(rows, now, tz, issued, collected)
     buoy_line = ""
     try:
         g = payload.get("gascogne") or {}
@@ -410,13 +424,14 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
             obs = timefmt.parse(raw)
             bt = b.get("tz") or timefmt.place_tz(b["lat"], b["lon"])
             obs_local = obs.astimezone(timefmt.zone(bt))
-            age = (generated.astimezone(timezone.utc) - obs.astimezone(timezone.utc)).total_seconds() / 3600
+            age = timefmt.age_h(raw, issued or now)
             limit = bouees.station(b)["lim"]
             source = (g.get("source") or "Source non précisée") if b["id"] == "gascogne" else bouees.station(b)["source"]
             state = ("Heure du relevé incohérente" if age < 0 else
                      "Mesure récente" if age < limit * 3 else
                      "Mesure ancienne" if age < 48 else "Mesure de plus de 48 h")
             age_text = "âge indéterminé" if age < 0 else f"{int(age * 60)} min" if age < 1 else f"{int(age)} h"
+            age_reference = "à l’édition des données" if issued else "au rendu de la page"
             period = (f"Tp {fr(L['tp'])} s" if L.get("tp") is not None else
                       f"Tm {fr(L['tm'])} s" if L.get("tm") is not None else "Période indisponible")
             direction = sector(L.get("dir")) or "Direction indisponible"
@@ -424,7 +439,7 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
                          f'<p class="muted"><b>Observation en mer — {label} : <a href="../../bouees/{slugify(b["name"])}/">{esc(b["name"])}</a></b><br>'
                          f'Hauteur significative : <b>{fr(L["hs"])} m</b> · {period} · {direction}<br>'
                          f'{esc(source)} · À {round(dist(b))} km · <time datetime="{esc(timefmt.fmt(obs, bt))}">{obs_local:%d/%m/%Y à %Hh%M}</time> ({esc(timefmt.tz_label(bt))}).<br>'
-                         f'{state} à la génération de cette page · {age_text}.<br>'
+                         f'{state} {age_reference} · {age_text}.<br>'
                          'Hauteur significative mesurée à la bouée, pas la taille des vagues au bord. '
                          '<a href="../../guide/lire-une-bouee/">Comprendre ce relevé</a></p></section>')
     except (ValueError, TypeError, KeyError, AttributeError):
@@ -438,11 +453,10 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
     hours_html = ""
     if hh.get("rows"):
         hd = datetime.strptime(hh["day"], "%Y-%m-%d")
-        lab = "aujourd'hui" if hh["day"] == hh.get("today", now.strftime("%Y-%m-%d")) else "demain"
         ws = lambda r: WIND_WORD.get(wind_for_spot(r["w"], r["wd"], sp.get("ori")), "—")
         hrs = "".join(f"<tr><td>{r['h']} h</td><td>{fr(r['hs'])} m</td><td>{fr(r['tp'], 0)} s {sector(r['dir']) or ''}</td>"
                       f"<td>{fr(r['w'], 0)} km/h {sector(r['wd']) or ''}{(' (raf. ' + fr(r['gust'], 0) + ')') if r.get('gust') is not None else ''}</td><td>{ws(r)}</td></tr>" for r in hh["rows"])
-        hours_label = f"Prévisions par créneau ({DAYS[hd.weekday()]} {hd:%d/%m/%Y})" if enhanced else f"Heure par heure {lab} ({DAYS[hd.weekday()]} {hd:%d/%m})"
+        hours_label = f"Prévisions par créneau ({DAYS[hd.weekday()]} {hd:%d/%m/%Y})"
         hours_html = (f'<h2>{hours_label}</h2>'
                       f'<table><thead><tr><th>Heure</th><th>Houle</th><th>Période</th><th>Vent</th><th>Pour ce spot</th></tr></thead><tbody>{hrs}</tbody></table>'
                       f'<p class="muted">Toutes les 3 heures. « Pour ce spot » : le vent rapporté à l’orientation de {esc(name)} (face au {sector(sp["ori"]) if sp.get("ori") is not None else "large"}). Le détail heure par heure, les modèles et la bouée : <a href="{app}">prévision complète</a>.</p>')
@@ -453,19 +467,18 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
         tides_html = (f'<h2>Marées à {esc(name)}</h2>'
                       f'<table><thead><tr><th>Jour</th><th>Pleine mer</th><th>Basse mer</th><th>Coef.</th></tr></thead><tbody>{trw}</tbody></table>'
                       f'<p class="muted">Horaires indicatifs calculés pour {esc(td["port"]) if td.get("port") else "le port de référence"} (port de référence du spot).</p>')
-    edition_note = "" if enhanced else (f' Données générées le <time datetime="{esc(timefmt.fmt(generated, tz))}">'
-                                        f'{local_now:%d/%m/%Y à %Hh%M}</time> ({esc(timefmt.tz_label(tz))}).')
     body = f"""<h1>Prévisions surf à {esc(full)}</h1>
 {summary}
 <p class="muted">Synthèse des prévisions entre 7 h et 20 h, à l’heure locale du spot. Hauteur significative au large, pas au déferlement.</p>
 <p><a class="cta" href="{app}">Voir les prévisions heure par heure</a></p>
-<p class="muted">{(esc(sp['type']) + ' · fond de ' + esc(sp['bottom'].lower()) + ' · ') if sp.get('type') and sp.get('bottom') else ''}{esc(locality)}, {esc(region)}.{edition_note}</p>{local_context}
-{buoy_line}<h2>{week_heading} {esc(name)}</h2>
+<p class="muted">{(esc(sp['type']) + ' · fond de ' + esc(sp['bottom'].lower()) + ' · ') if sp.get('type') and sp.get('bottom') else ''}{esc(locality)}, {esc(region)}.</p>{local_context}
+<p class="muted"><a href="../../comment-ca-marche/">Sources et méthode de prévision</a></p>
+{buoy_line}<h2>Houle et vent sur la semaine à {esc(name)}</h2>
 <table><thead><tr><th>Jour</th><th>Houle</th><th>Période</th><th>Vent</th>{"<th>Coef.</th>" if has_tides else ""}</tr></thead><tbody>{trs}</tbody></table>
 {"" if has_tides else '<p class="muted">Marées et coefficients non disponibles pour ce spot sur Houlalah.</p>'}
 <p class="muted"><a href="../../guide/comprendre-la-houle/">Comprendre la hauteur, la période et la direction de houle</a></p>
 {hours_html}{tides_html}
-{profile_html(sp, t)}
+{profile_html(sp)}
 <h2>Autres spots autour de {esc(name)}</h2><ul class="near">{nl}</ul>
 {zone_link}"""
     ld = [
@@ -473,14 +486,14 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
          "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"},
          "about": {"@type": "Place", "name": f"{name} (spot de surf)", "geo": {"@type": "GeoCoordinates", "latitude": sp["lat"], "longitude": sp["lon"]},
                    "address": {"@type": "PostalAddress", "addressLocality": locality, "addressRegion": region, "addressCountry": country_of(sp["region"])}},
-         "dateModified": timefmt.fmt(generated, tz)},
+        },
         {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
             {"@type": "ListItem", "position": 2, "name": "Spots de surf", "item": site + "/spots/"},
             {"@type": "ListItem", "position": 3, "name": name, "item": canonical}]},
     ]
-    if enhanced and not raw_issued:
-        ld[0].pop("dateModified")
+    if issued:
+        ld[0]["dateModified"] = timefmt.fmt(issued, tz)
     return page(site, title, desc, canonical, body, ld, og_image=og_image)
 
 

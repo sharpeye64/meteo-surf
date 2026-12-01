@@ -335,6 +335,34 @@ _late = short_term_summary(_rows, parse("2026-03-30T00:10+01:00"), "Europe/Lisbo
 assert 'datetime="2026-03-31"' in _late and _late.count("Synthèse indisponible") == 1
 _expired = short_term_summary(_rows, parse("2026-04-04T00:10+01:00"), "Europe/Lisbon", None)
 assert _expired.count("Synthèse indisponible") == 2 and "Date de génération" in _expired
+_cached = short_term_summary(_rows, _render, "Europe/Madrid", _edition, parse("2026-03-28T15:00+00:00"))
+assert 'datetime="2026-03-28T16:00+01:00"' in _cached and "Collecte des prévisions la plus ancienne" in _cached
+
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+from pipeline.seo import SPOT_LOCAL_CONTENT
+_urls = {el.text for el in ElementTree.fromstring(sm).iter() if el.tag.endswith("}loc")}
+_spot_urls = sorted(u for u in _urls if _re.search(r"/spots/[^/]+/$", u))
+assert len(_spot_urls) == len(data["spots"]) == 214
+_titles = set()
+for _url in _spot_urls:
+    _slug = _url.rstrip("/").rsplit("/", 1)[1]
+    _html_spot = (config.OUT_DIR / "spots" / _slug / "index.html").read_text(encoding="utf-8")
+    assert f'rel="canonical" href="{_url}"' in _html_spot
+    assert _html_spot.count("<h1>") == 1 and _html_spot.count('<h2>Prévisions à court terme</h2>') == 1
+    _title_text = _re.search(r"<title>(.*?)</title>", _html_spot).group(1)
+    assert _title_text.startswith("Météo surf ") and _title_text not in _titles, (_slug, _title_text)
+    _titles.add(_title_text)
+    assert 'href="../../comment-ca-marche/">Sources et méthode de prévision' in _html_spot
+    assert ("<th>Pleine mer</th>" in _html_spot) == ("marée" in _title_text.lower() or
+                                                   "horaires de marée indicatifs" in _html_spot.split("</head>")[0])
+    if _slug in SPOT_LOCAL_CONTENT:
+        assert SPOT_LOCAL_CONTENT[_slug].source in _html_spot
+    for _href in _re.findall(r'<a\b[^>]*\bhref="([^"]+)"', _html_spot):
+        _dest = urlsplit(urljoin(_url, _href))
+        if _dest.netloc == urlsplit(config.SITE_URL).netloc:
+            assert f"{config.SITE_URL}{_dest.path}" in _urls, (_slug, _href)
+assert {u.rstrip("/").rsplit("/", 1)[1] for u in _spot_urls} >= SPOT_LOCAL_CONTENT.keys()
 
 assert "Les bouées" in (config.OUT_DIR / "bouees" / "index.html").read_text(encoding="utf-8")
 # GEO : mesure datée, source visible et distinction entre mer au large et vagues au bord.
