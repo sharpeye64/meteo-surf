@@ -319,7 +319,9 @@ import re as _re
 _lx = (config.OUT_DIR / "bouees" / "leixoes" / "index.html").read_text(encoding="utf-8")
 _m = _re.search(r'<time datetime="([^"]+)">[^<]*</time> \(([^)]+)\)', _lx)
 assert _m and _m.group(1).endswith("+00:00") and _m.group(2) == "heure du Portugal", ("Leixões", _m and _m.groups())
-assert "Date / heure (Portugal)" in _lx and "heure de Paris" not in _lx and "(Paris)" not in _lx, "Leixões : libellés à l'heure du Portugal"
+# Les alternatives datent leurs relevés dans le fuseau de leur propre station.
+_lx_own = _re.sub(r'<div class="buoy-alternatives".*?</div>', "", _lx, flags=_re.S)
+assert "Date / heure (Portugal)" in _lx_own and "heure de Paris" not in _lx_own and "(Paris)" not in _lx_own, "Leixões : libellés à l'heure du Portugal"
 _m2 = _re.search(r'<time datetime="([^"]+)">', bp)
 assert _m2 and _re.search(r"[+-]\d\d:\d\d$", _m2.group(1)), ("Cap Ferret : décalage dans <time>", _m2 and _m2.group(1))
 assert "Dernière mesure disponible" in bp and "la méthode Houlalah" in bp
