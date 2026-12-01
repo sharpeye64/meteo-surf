@@ -312,13 +312,29 @@ for _pilot, _pilot_slug, _source in [(pg, "lacanau", "www.lacanau.fr"),
                                     (_ptpg, "supertubos", "apambiente.pt")]:
     assert f'rel="canonical" href="{config.SITE_URL}/spots/{_pilot_slug}/"' in _pilot
     assert f'href="https://{_source}/' in _pilot and "Sources et méthode de prévision" in _pilot
-    assert "Prévisions du jour et du lendemain</h2>" in _pilot
+    assert "Prévisions à court terme</h2>" in _pilot and "<title>Météo surf " in _pilot
     assert _re.search(r'<time datetime="\d{4}-\d{2}-\d{2}">', _pilot)
 assert '"addressLocality": "Peniche"' in _ptpg and "heure d&#x27;Espagne" in _mundaka
 assert "heure du Portugal" in _ptpg
 assert "marée" not in _re.search(r"<title>(.*?)</title>", _ptpg).group(1).lower()
 assert "<th>Coef.</th>" not in _ptpg
 assert _re.search(r'"dateModified": "[^"]+\+00:00"', _ptpg)
+from pipeline.seo import short_term_summary
+_edition = parse("2026-03-28T22:35+00:00")
+_render = parse("2026-03-28T23:10+00:00")
+_rows = [dict(date=_day, hs=1.2, tp=9, dir=270, wind=10)
+         for _day in ("2026-03-28", "2026-03-29", "2026-03-30")]
+for _zone, _expected in [("Europe/Paris", ("29", "30")),
+                         ("Europe/Madrid", ("29", "30")),
+                         ("Europe/Lisbon", ("28", "29"))]:
+    _brief = short_term_summary(_rows, _render, _zone, _edition)
+    assert _re.findall(r'<time datetime="2026-03-(\d{2})">', _brief) == list(_expected)
+    assert "aujourd" not in _brief and "demain" not in _brief
+    assert "Date de génération" not in _brief and "Données de prévision générées le" in _brief
+_late = short_term_summary(_rows, parse("2026-03-30T00:10+01:00"), "Europe/Lisbon", _edition)
+assert 'datetime="2026-03-31"' in _late and _late.count("Synthèse indisponible") == 1
+_expired = short_term_summary(_rows, parse("2026-04-04T00:10+01:00"), "Europe/Lisbon", None)
+assert _expired.count("Synthèse indisponible") == 2 and "Date de génération" in _expired
 
 assert "Les bouées" in (config.OUT_DIR / "bouees" / "index.html").read_text(encoding="utf-8")
 # GEO : mesure datée, source visible et distinction entre mer au large et vagues au bord.

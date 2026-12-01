@@ -56,11 +56,13 @@ Lacanau, Mundaka et Supertubos testent trois marchés, dont un cas avec marées 
 
 ## Comparaison des pilotes
 
+La [stratégie et l’architecture communes](strategie-seo-spots.md) détaillent la relecture. Le titre conserve « Météo surf », le H1 conserve « Prévisions surf » et la synthèse distingue ses dates locales de l’édition des données.
+
 | Pilote | Avant | Après |
 |---|---|---|
-| Lacanau | Météo surf Lacanau, localisation Gironde et synthèse d’un jour. | Prévisions surf Lacanau-Océan, distinction du lac et du bourg avec un lien municipal, deux synthèses datées quand disponibles et tableau de marées conservé. |
-| Mundaka | Météo surf Mundaka, Espagne Nord, profil générique. | Prévisions surf Mundaka, Biscaye et contexte de l’embouchure de la ria de Gernika sourcé. Dates locales et aucune promesse de marée. |
-| Supertubos | Météo surf Supertubos, commune structurée au nom du spot. | Prévisions surf Supertubos (Peniche), alias officiel de Medão et Peniche dans le contenu et dans l’adresse Place. Dates à l’heure de Lisbonne et aucune promesse de marée. |
+| Lacanau | Météo surf Lacanau, localisation Gironde et synthèse d’un jour. | Météo surf Lacanau-Océan, distinction du lac et du bourg avec un lien municipal, deux synthèses datées quand disponibles et tableau de marées conservé. |
+| Mundaka | Météo surf Mundaka, Espagne Nord, profil générique. | Météo surf Mundaka et contexte de l’embouchure de la ria de Gernika sourcé. Dates locales et aucune promesse de marée. |
+| Supertubos | Météo surf Supertubos, commune structurée au nom du spot. | Météo surf Supertubos (Peniche), alias officiel de Medão et Peniche dans le contenu et dans l’adresse Place. Dates à l’heure de Lisbonne et aucune promesse de marée. |
 
 Les trois pilotes réutilisent le calcul des médianes de 7 h à 20 h. Un jour manquant est signalé, sans interpolation. Le libellé « Prévisions par créneau » reflète le pas de trois heures de l’aperçu statique. L’observation de référence, les tableaux de prévisions et les URL sont inchangés. Le lien contextuel vers la méthode explicite les sources et l’interprétation du relevé. [Ville de Lacanau](https://www.lacanau.fr/lacanau/3-poles-3-ambiances/) · [Tourisme Euskadi](https://tourism.euskadi.eus/webtur00-content/en/contenidos/informacion/playas_euskadi/en_playas/mundaka-ficha2.html) · [Agence portugaise de l’environnement](https://apambiente.pt/sites/default/files/_SNIAMB_A_APA/Comunicacao/Epoca_balnear/PerfisAB/ARH_TejoOeste/PerfisAguasBalneares/PENICHE/MedaoSupertubos_PTCF2K.pdf)
 

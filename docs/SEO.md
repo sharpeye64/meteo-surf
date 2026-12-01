@@ -26,6 +26,7 @@
 ## Historique des audits et actions
 
 Le [chantier des fiches spots](audit-seo-spots-2026-12-01.md) couvre les 214 URL et teste trois pilotes avant extension.
+La [stratégie des spots](strategie-seo-spots.md) traite les intentions ville, zone et spot, le maillage, la longue traîne et l’internationalisation.
 
 - **1er décembre 2026** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md).
 

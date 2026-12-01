@@ -5,6 +5,7 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 ## Point SEO/GEO
 
 - **Chantier spots** — [Audit des 214 fiches et trois pilotes](audit-seo-spots-2026-12-01.md), sur `codex/seo-spots-v2`. Priorisation qualitative à recaler avec l’export Search Console.
+- **Relecture de la PR #32** — [Architecture commune et stratégie SEO/GEO](strategie-seo-spots.md). Dates absolues dans les synthèses, « Météo surf » dans les titles. Déploiement toujours limité aux trois pilotes.
 
 - La PR #31 étend le pilote aux 22 fiches. Le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md) part de la référence Search Console du 1er décembre et distingue les vérifications à J+7, J+14 et J+28. En attente de validation de publication.
 

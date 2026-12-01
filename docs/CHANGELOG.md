@@ -4,6 +4,8 @@
 
 ## 1er décembre 2026 — Pilotes SEO/GEO des spots
 
+- Après relecture, les résumés distinguent l’édition des données des dates locales au rendu, et les titres conservent « Météo surf ». Le [plan commun](strategie-seo-spots.md) sépare gabarit et contexte sourcé.
+
 - [Audit des 214 fiches](audit-seo-spots-2026-12-01.md). Les fiches pilotes Lacanau-Océan, Mundaka et Supertubos affichent des prévisions datées pour le jour et le lendemain et des repères locaux sourcés.
 
 ## 1er décembre 2026 — Pilote SEO/GEO Anglet
