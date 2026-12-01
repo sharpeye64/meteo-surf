@@ -7,7 +7,7 @@ Régénérées à chaque passage du robot, avec les dernières mesures. Aucune v
 import html
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import config, timefmt
 from .seotext import fit, fit_desc
@@ -62,11 +62,51 @@ ul.bidx{padding:0;margin:0}
 
 MAP_JS = """
 (function(){
-  var ag=document.getElementById('bage'); if(ag){var t=new Date(ag.getAttribute('data-t')); var h=(Date.now()-t.getTime())/36e5; if(h>=0&&h<24*30) ag.textContent=h<1?"à l'instant":h<36?'il y a '+Math.round(h)+' h':'il y a '+Math.round(h/24)+' j'; var lim=+(ag.getAttribute('data-lim')||1); if(ag.parentNode&&ag.parentNode.classList) ag.parentNode.classList.toggle('on',h>=0&&h<lim); /* si le robot n'a pas tourné depuis : la page se corrige seule (titre, pastille, encadré) */ if(h>=Math.max(6,3*lim)){ document.title=document.title.replace(/ : houle( mesurée)? en direct/,' : dernières mesures'); if(ag.parentNode) ag.parentNode.classList.add('off'); if(!document.querySelector('.stale')){ var d=document.createElement('div'); d.className='stale'; d.innerHTML='<b>Dernière mesure reçue '+ag.textContent+'.</b> Les valeurs ci-dessous peuvent ne plus refléter la mer actuelle.'; var h1=document.querySelector('h1'), nx=h1&&h1.nextElementSibling; if(nx) nx.parentNode.insertBefore(d,nx.nextSibling); } } }
   var el=document.getElementById('bmap'); var raw=document.getElementById('bdata'); if(!el||!raw) return;
   var D=JSON.parse(raw.textContent), started=false;
-  function col(h){var S=[[0,'#9ed8f0'],[.6,'#43b8c9'],[1.2,'#6bc46d'],[1.8,'#e8d54a'],[2.4,'#f39a2b'],[3.2,'#e24a3b']];for(var i=S.length-1;i>=0;i--)if(h>=S[i][0])return S[i][1];return S[0][1];}
+  var age=document.getElementById('bage'), warning=document.getElementById('buoy-stale');
+  var alternatives=warning.querySelector('.buoy-alternatives');
+  var forecast=document.getElementById('buoy-forecast');
+  var end=forecast ? Date.parse(forecast.dataset.end) : NaN;
+  var markers=[], active=null, forecastValid, updatePopup;
   function fm(x){return x.toFixed(1).replace('.',',');}
+  function hours(t, now){return (now-Date.parse(t))/3600000;}
+  function valid(h){return Number.isFinite(h)&&h>=-Number(age.dataset.skew);}
+  function ageLabel(h){
+    if(!valid(h)) return 'heure du relevé à vérifier';
+    if(h<1/60) return 'à l’instant';
+    if(h<1) return 'il y a '+Math.floor(h*60)+' min';
+    if(h<48) return 'il y a '+Math.floor(h)+' h';
+    return 'il y a '+Math.floor(h/24)+' j';
+  }
+  function refresh(){
+    var now=Date.now(), h=hours(age.dataset.t,now), limit=+age.dataset.lim;
+    var usable=valid(h)&&age.dataset.silent!=='true';
+    var recent=usable&&h<3*limit;
+    age.textContent=ageLabel(h);
+    age.parentElement.classList.toggle('on',usable&&h<limit);
+    age.parentElement.classList.toggle('off',!recent);
+    warning.hidden=recent;
+    var visible=0;
+    alternatives.querySelectorAll('li').forEach(function(item){
+      var a=hours(item.dataset.t,now);
+      item.hidden=!(visible<3&&valid(a)&&a<3*Number(item.dataset.lim));
+      if(!item.hidden){visible++; item.querySelector('.buoy-age').textContent=ageLabel(a);}
+    });
+    alternatives.hidden=visible===0;
+    var next=now<end;
+    if(forecast) forecast.querySelector('span').hidden=next;
+    if(next!==forecastValid){
+      forecastValid=next;
+      markers.forEach(function(marker){marker.el.style.background=next?marker.color:'#537487';});
+      if(active&&updatePopup) updatePopup(active);
+    }
+  }
+  refresh();
+  if(end>Date.now()) setTimeout(refresh,end-Date.now());
+  setInterval(refresh,30000);
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('pageshow',refresh);
   function start(){
     if(started) return; started=true;
     var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(l);
@@ -82,9 +122,30 @@ MAP_JS = """
       D.s.forEach(function(p){lo=[Math.min(lo[0],p.lon),Math.min(lo[1],p.lat)];hi=[Math.max(hi[0],p.lon),Math.max(hi[1],p.lat)];});
       if(D.s.length) m.fitBounds([lo,hi],{padding:mob?50:70,maxZoom:10,duration:0});
       var pop=new maplibregl.Popup({closeButton:false,offset:12});
-      D.s.forEach(function(p){var e=document.createElement('div'); e.className='pt'; e.style.background=col(p.h); e.title=p.n;
-        e.onclick=function(){pop.setLngLat([p.lon,p.lat]).setHTML('<b>'+p.n+'</b> · '+fm(p.h)+' m prévu<br><a style="color:#8a5f14" href="'+D.base+'?spot='+p.slug+'">Ouvrir la prévision →</a>').addTo(m);};
-        new maplibregl.Marker({element:e}).setLngLat([p.lon,p.lat]).addTo(m);});
+      updatePopup=function(p){
+        var content=document.createElement('div'), label=document.createElement('b'), link=document.createElement('a');
+        label.textContent=p.n;
+        link.href=D.base+'?spot='+encodeURIComponent(p.slug);
+        link.textContent='Ouvrir la prévision →';
+        link.style.color='#8a5f14';
+        content.append(label,forecastValid?' · '+fm(p.h)+' m prévu':'',document.createElement('br'),link);
+        pop.setDOMContent(content);
+      };
+      pop.on('close',function(){active=null;});
+      D.s.forEach(function(p){
+        var e=document.createElement('div');
+        e.className='pt'; e.title=p.n;
+        e.style.background=forecastValid?p.color:'#537487';
+        markers.push({el:e,color:p.color});
+        e.onclick=function(event){
+          event.stopPropagation();
+          pop.setLngLat([p.lon,p.lat]);
+          updatePopup(p);
+          if(!pop.isOpen()) pop.addTo(m);
+          active=p;
+        };
+        new maplibregl.Marker({element:e}).setLngLat([p.lon,p.lat]).addTo(m);
+      });
       m.on('load',function(){m.addSource('l',{type:'geojson',data:{type:'FeatureCollection',features:D.s.map(function(p){return {type:'Feature',geometry:{type:'LineString',coordinates:[[D.b.lon,D.b.lat],[p.lon,p.lat]]}};})}});
         m.addLayer({id:'l',type:'line',source:'l',paint:{'line-color':'#8aa0ab','line-width':1.5,'line-dasharray':[2,3]}});});
     };
@@ -160,15 +221,16 @@ def station(b):
     cs = next((x for x in candhis.STATIONS if x["id"] == bid), None)
     if cs:
         return {"kind": "houlographe", "ident": f"CANDHIS {bid}", "source": "Cerema, réseau CANDHIS", "license": "Licence Ouverte Etalab 2.0",
-                "url": candhis.URL.format(page=cs["page"]), "cadence": "une mesure toutes les 30 minutes", "lim": 1, "creator": "Cerema (réseau CANDHIS)"}
+                "url": candhis.URL.format(page=cs["page"]), "cadence": "une mesure toutes les 30 minutes", "lim": 1, "history_minutes": 60, "creator": "Cerema (réseau CANDHIS)"}
     if bid == "gascogne":
         return {"kind": "bouée du large", "ident": "Météo-France 62001", "source": "Météo-France", "license": "Licence Ouverte Etalab 2.0",
-                "url": None, "cadence": "une mesure par heure", "lim": 2, "creator": "Météo-France"}
+                "url": None, "cadence": "une mesure par heure", "lim": 2, "history_minutes": 60, "creator": "Météo-France"}
     st = next((x for x in ibi_buoys.STATIONS if x["id"] == bid), None)
     code = st["file"].replace("IR_TS_MO_", "") if st else bid
     op = OPERATOR.get(bid)
     return {"kind": "bouée", "ident": f"plateforme Copernicus {code}", "source": (op + ", via " if op else "") + "Copernicus Marine (In Situ)",
-            "license": "données Copernicus Marine, libres et gratuites", "url": None, "cadence": "une mesure par heure", "lim": 2,
+            "license": "données Copernicus Marine, libres et gratuites", "url": None, "cadence": "publication horaire", "lim": 2,
+            "history_minutes": 30 if bid in ("leixoes", "sines", "faro") else 60,
             "creator": (op + " / " if op else "") + "Copernicus Marine Service"}
 
 
@@ -193,11 +255,6 @@ def fresh_state(now, t, lim=1):
         return "off"
     a = max(0.0, a)
     return "live" if a < lim else "recent" if a < 3 * lim else "old" if a < 48 else "off"
-
-
-def is_fresh(now, t, lim=1):
-    """seule une mesure « en direct » (selon la cadence de la station) justifie la pastille verte animée"""
-    return fresh_state(now, t, lim) == "live"
 
 
 def age_txt(now, t):
@@ -253,32 +310,59 @@ def spot_forecasts(payload, now):
     return res
 
 
-def chart_svg(obs, fc, label):
-    n = len(obs)
-    if n < 4:
-        return '<p class="muted">Pas assez de mesures récentes pour tracer la courbe.</p>'
+def chart_svg(obs, fc, label, step_minutes=60):
+    measured = [o.get("hs") for o in obs]
+    vals = [v for v in measured + fc if v is not None]
+    if len(obs) < 4 or not any(v is not None for v in measured):
+        return '<p class="muted">Pas assez de mesures pour tracer la courbe.</p>'
     W, H, pl, pb, pt, pr = 760, 170, 34, 22, 10, 8
-    vals = [o["hs"] for o in obs if o.get("hs") is not None] + [v for v in fc if v is not None]
     mx = max(1.0, math.ceil(max(vals) * 1.15 * 2) / 2)
-    X = lambda i: pl + i / (n - 1) * (W - pl - pr)
+    instants = [timefmt.parse(o["t"]).timestamp() for o in obs]
+    X = lambda i: pl + (instants[i] - instants[0]) / max(1, instants[-1] - instants[0]) * (W - pl - pr)
     Y = lambda v: pt + (1 - v / mx) * (H - pt - pb)
-    pm = " ".join(f"{X(i):.1f},{Y(o['hs']):.1f}" for i, o in enumerate(obs) if o.get("hs") is not None)
-    pf = " ".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(fc) if v is not None)
     g, v = "", 0.0
     while v <= mx + 1e-9:
         g += f'<line x1="{pl}" x2="{W - pr}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="rgba(16,32,44,.1)"/><text x="{pl - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" font-size="11" fill="#5b6b75">{fr(v)}</text>'
         v += 0.5
     ax = ""
+    last_day = obs[0]["t"][:10]
     for i, o in enumerate(obs):
-        d = datetime.strptime(o["t"][:16], "%Y-%m-%dT%H:%M")
-        if d.hour == 0:
+        d = datetime.fromisoformat(o["t"])
+        day = o["t"][:10]
+        if day != last_day:
             ax += f'<text x="{X(i):.1f}" y="{H - 5}" font-size="11" fill="#5b6b75">{DAYS[d.weekday()]}</text>'
-    last = obs[-1]
-    fcl = f'<polyline points="{pf}" fill="none" stroke="#3f8fb0" stroke-width="2.2" stroke-dasharray="7 6"/>' if pf else ""
-    legend = '<span><i style="background:#c8962f;height:4px"></i>Mesuré par la bouée</span>' + (f'<span><i style="background:#3f8fb0"></i>{esc(label)}</span>' if pf else "")
-    return (f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Hauteur de vagues mesurée par la bouée sur 48 heures">{g}{ax}{fcl}'
-            f'<polyline points="{pm}" fill="none" stroke="#c8962f" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>'
-            f'<circle cx="{X(n - 1):.1f}" cy="{Y(last["hs"]):.1f}" r="5.5" fill="#c8962f" stroke="#fff" stroke-width="2"/></svg><div class="leg">{legend}</div>')
+        last_day = day
+    observed_path = series_paths(instants, measured, X, Y, "#c8962f", 3.2, step_minutes)
+    forecast_path = series_paths(instants, fc, X, Y, "#3f8fb0", 2.2, step_minutes, dashed=True)
+    legend = '<span><i style="background:#c8962f;height:4px"></i>Mesuré par la bouée</span>'
+    if forecast_path:
+        legend += f'<span><i style="background:#3f8fb0"></i>{esc(label)}</span>'
+    return (f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Hauteur significative des vagues en mètres sur un axe temporel, avec interruptions">{g}{ax}{forecast_path}{observed_path}</svg>'
+            f'<div class="leg">{legend}</div><p class="muted">Les coupures du tracé indiquent des valeurs manquantes.</p>')
+
+
+def series_paths(instants, values, x, y, color, width, step_minutes, dashed=False):
+    """Un point isolé reste visible, aucune ligne ne franchit un créneau absent."""
+    groups = []
+    previous = None
+    for i, (hour, value) in enumerate(zip(instants, values)):
+        if value is None:
+            previous = None
+            continue
+        if previous is None or not 0 < hour - previous <= step_minutes * 60:
+            groups.append([])
+        groups[-1].append((x(i), y(value)))
+        previous = hour
+    dash = ' stroke-dasharray="7 6"' if dashed else ""
+    paths = []
+    for points in groups:
+        if len(points) == 1:
+            px, py = points[0]
+            paths.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3" fill="{color}"/>')
+        else:
+            coords = " ".join(f"{px:.1f},{py:.1f}" for px, py in points)
+            paths.append(f'<polyline points="{coords}" fill="none" stroke="{color}" stroke-width="{width}"{dash}/>')
+    return "".join(paths)
 
 
 def rows_html(obs, upto, skip=0):
@@ -293,14 +377,34 @@ def rows_html(obs, upto, skip=0):
         t = o["t"][:16]
         label = f"{t[8:10]}/{t[5:7]} {t[11:16]}"
         lab = ("Dernier relevé · " + label) if i == 0 else label
+        lab = f'<time datetime="{esc(o["t"])}">{lab}</time>'
+        per = f'{fr(o["tp"])} s' if o.get("tp") is not None else f'{fr(o["tm"])} s moy.' if o.get("tm") is not None else "—"
         out.append(f'<tr class="{"now" if i == 0 else ""}"><td>{lab}</td><td class="h">{fr(o["hs"])} m{tr}</td><td>{fr(o.get("hmax"))} m</td>'
-                   f'<td>{fr(o.get("tp"))} s</td><td>{sector(o.get("dir")) or "—"} {arrow(o.get("dir"), 18)}</td><td>{sst_txt(o.get("sst"))} °C</td></tr>')
+                   f'<td>{per}</td><td>{sector(o.get("dir")) or "—"} {arrow(o.get("dir"), 18)}</td><td>{sst_txt(o.get("sst"))} °C</td></tr>')
     return "".join(out)
 
 
-def buoy_page(site, b, allb, spots, now, og_image=None):
+def date_time_html(t):
+    return f'<time datetime="{esc(t)}">{t[8:10]}/{t[5:7]}/{t[:4]} à {t[11:16]}</time>'
+
+
+def reading_age(now, t):
+    h = age_h(now, t)
+    if h == 999 or h < -CLOCK_SKEW_H:
+        return "heure du relevé à vérifier"
+    if h < 1 / 60:
+        return "à l’instant"
+    if h < 1:
+        return f"il y a {int(h * 60)} min"
+    if h < 48:
+        return f"il y a {int(h)} h"
+    return f"il y a {int(h / 24)} j"
+
+
+def buoy_page(site, b, allb, spots, now, og_image=None, generated=None):
     L, obs, slug = b["L"], b["obs"], b["slug"]
     name = b["name"]
+    obs = sorted(obs, key=lambda o: timefmt.parse(o["t"]).timestamp())
     # prévision de comparaison : modèle au point de la bouée (large) sinon spot le plus proche (à moins de 40 km)
     fc, label = [], ""
     only = config.BUOY_ONLY.get(name)                  # bouée abritée : seulement ses spots
@@ -326,68 +430,106 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
     others = sorted(((hav(b, o), o) for o in allb if o["slug"] != slug), key=lambda x: x[0])
     S = station(b)
     fs = fresh_state(now, L["time"], S["lim"])
-    working = fs in ("live", "recent") or age_h(now, L["time"]) < 6      # station qui publie normalement
+    working = not b.get("silent") and fs in ("live", "recent")
     houlo = S["kind"] == "houlographe"
-    who = f"Bouée houlographe {name}" if houlo else f"Bouée {name}"
-    wl = who[0].lower() + who[1:]
-    tail = "houle mesurée en direct" if working else "dernières mesures de houle"
-    short = "houle en direct" if working else "dernières mesures"
-    # sans place : on garde les mots recherchés (« houle en direct ») plutôt que la marque
-    title = fit(f"{who} : {tail} | {BRAND}", f"{who} : {short} | {BRAND}", f"{who} : {short}", f"{who} : {tail}", f"{who} | {BRAND}", who)
-    when = f"le {L['time'][8:10]}/{L['time'][5:7]} à {int(L['time'][11:13])} h {L['time'][14:16]}".replace(" h 00", " h")
-    vals = (f"{fr(L['hs'])} m" + (f", période {fr(L['tp'], 0)} s" if L.get("tp") else "")
-            + (f", direction {sector(L['dir'])}" if L.get("dir") is not None else "") + (f", eau {fr(L['sst'])} °C" if L.get("sst") is not None else ""))
-    if working:
-        desc = fit_desc(f"Hauteur de houle mesurée en direct par la {wl} ({S['ident']}) : {vals}. Historique 48 h, records et spots voisins.",
-                        f"Hauteur de houle mesurée par la {wl} ({S['ident']}) : {vals}. Historique, records et spots voisins.",
-                        f"Houle mesurée par la {wl} : {vals}. Historique et spots voisins.")
-    else:
-        desc = fit_desc(f"Dernières mesures de la {wl} ({S['ident']}), {when} : {vals}. Historique, records et bouées voisines à jour.",
-                        f"Dernières mesures de la {wl}, {when} : {vals}. Historique et bouées voisines à jour.")
+    who = f"Bouée {name}"
+    ident = S["ident"].removeprefix("CANDHIS ")
+    title_base = f"{who} ({ident})" if houlo else who
+    title = fit(f"{title_base} – Houle, période et historique", f"{title_base} – Mesures de houle",
+                f"{who} – Mesures de houle", who)
+    desc = fit_desc(f"Dernier relevé daté de la bouée {name} ({S['ident']}), historique de houle et prévisions des spots voisins.",
+                    f"Dernier relevé de houle et historique de la bouée {name}. Source : {S['source']}.")
     # Résumé visible et daté : ne jamais présenter une ancienne mesure comme la houle actuelle.
     t_obs = L["time"]   # instant complet, décalage compris (issue #2) ; affichage à l'heure du lieu de la bouée
-    date_obs = f"{t_obs[8:10]}/{t_obs[5:7]}/{t_obs[:4]} à {t_obs[11:16]}"
     tzl = timefmt.tz_label(b.get("tz"))
     period = (f" ; période de pic {fr(L['tp'])} s" if L.get("tp") is not None else
               f" ; période moyenne {fr(L['tm'])} s" if L.get("tm") is not None else "")
     direction = f" ; direction {sector(L['dir'])} ({fr(L['dir'], 0)}°)" if L.get("dir") is not None else ""
     status = "Dernière mesure disponible"
     summary = (f'<p class="lead">{esc(status)} pour la station {esc(S["ident"])} : '
-               f'<time datetime="{esc(t_obs)}">{esc(date_obs)}</time> ({tzl}), '
+               f'{date_time_html(t_obs)} ({tzl}), '
                f'hauteur significative {fr(L["hs"])} m{period}{direction}. '
                f'Source : {esc(S["source"])}. Cette valeur décrit la mer à la bouée, pas la hauteur des vagues au bord.</p>')
     canonical = f"{site}/bouees/{slug}/"
     base = "../../"
-    chips = "".join(f'<li><a href="{base}spots/{s["slug"]}/"><i class="dot" style="background:{spot_color(s["h"])}"></i><span><b>{esc(s["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(s["h"])} m</span></a></li>' for k, s in near)
+    chips = "".join(f'<li><a href="{base}spots/{s["slug"]}/"><i class="dot" style="background:{spot_color(s["h"])}"></i><span><b>{esc(s["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(s["h"])} m prévus</span></a></li>' for k, s in near)
     ochips = "".join(f'<li><a href="../{o["slug"]}/"><span aria-hidden="true">⚓</span><span><b>{esc(o["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(o["L"]["hs"])} m</span></a></li>' for k, o in others)
     cg = (f'<div><span class="k">Vague max</span><b>{fr(L.get("hmax"))}<i> m</i></b></div><div><span class="k">Période</span><b>{fr(L.get("tp"))}<i> s</i></b></div>'
           f'<div><span class="k">Direction</span><b>{sector(L.get("dir")) or "—"} {arrow(L.get("dir"), 26)}</b></div><div><span class="k">Eau</span><b>{sst_txt(L.get("sst"))}<i> °C</i></b></div>')
-    head = "".join(f"<th>{h}</th>" for h in (f"Date / heure ({ {timefmt.PARIS: 'Paris', timefmt.MADRID: 'Espagne', timefmt.LISBON: 'Portugal'}.get(b.get('tz') or timefmt.PARIS, 'heure locale')})", "Hauteur", "Max", "Période", "Direction", "Eau"))
-    stale = ""
-    if not working:
-        alt = [(k, o) for k, o in others if fresh_state(now, o["L"]["time"], station(o)["lim"]) in ("live", "recent")][:3]
-        al = ", ".join(f'<a href="../{o["slug"]}/">{esc(o["name"])}</a> ({round(k)} km, {fr(o["L"]["hs"])} m)' for k, o in alt)
-        stale = (f'<div class="stale"><b>Pas de mesure transmise depuis {when}.</b> Les valeurs ci-dessous sont les dernières reçues.'
-                 + (f' Bouées à jour les plus proches : {al}.' if al else '') + '</div>')
+    head = "".join(f'<th scope="col">{h}</th>' for h in (f"Date / heure ({ {timefmt.PARIS: 'Paris', timefmt.MADRID: 'Espagne', timefmt.LISBON: 'Portugal'}.get(b.get('tz') or timefmt.PARIS, 'heure locale')})", "Hauteur", "Max", "Période", "Direction", "Eau"))
+    alternatives = []
+    for distance, other in others:
+        reading = other["L"]["time"]
+        limit = station(other)["lim"]
+        if other.get("silent") or fresh_state(now, reading, limit) not in ("live", "recent"):
+            continue
+        hidden = " hidden" if len(alternatives) >= 3 else ""
+        alternatives.append(
+            f'<li data-t="{esc(reading)}" data-lim="{limit}"{hidden}>'
+            f'<a href="../{other["slug"]}/">{esc(other["name"])}</a> ({round(distance)} km) · '
+            f'{date_time_html(reading)} ({timefmt.tz_label(other.get("tz"))}) · '
+            f'<span class="buoy-age">{reading_age(now, reading)}</span></li>')
+    stale = (f'<div class="stale" id="buoy-stale"{ " hidden" if working else ""}>'
+             '<p>Dernier relevé disponible sur cette page. Il peut ne plus refléter la houle actuelle.</p>'
+             f'<div class="buoy-alternatives"{"" if alternatives else " hidden"}>'
+             '<p>Bouées voisines avec un relevé récent</p><ul>'
+             + "".join(alternatives) + '</ul></div></div>')
     src = (f'<p class="muted src">Source des mesures : {esc(S["source"])}'
            + (f', station <a href="{esc(S["url"])}" rel="noopener" target="_blank">{esc(S["ident"].replace("CANDHIS ", ""))}</a>' if S["url"] else f', {esc(S["ident"])}')
            + f' · {esc(S["license"])} · {esc(S["cadence"])} · mesures en temps réel, non validées.</p>')
+    spot_link = ' · <a href="#previsions-spots">Prévisions surf des spots voisins</a>' if near else ""
+    shortcuts = f'<p><a href="#releves">Historique des relevés</a>{spot_link}</p>'
+    history_title = "Hauteur de houle mesurée"
+    step_minutes = S["history_minutes"]
+    if obs and all(o["t"][14:16] == "00" for o in obs):
+        step_minutes = 60  # les séries reprises dans l’archive sont horaires
+    if obs:
+        first, last = (date_time_html(o["t"]) for o in (obs[0], obs[-1]))
+        span = first if len(obs) == 1 else f"du {first} au {last}"
+        sample = "Relevés regroupés par heure" if houlo else "Relevés disponibles"
+        coverage = f'<p class="muted">{sample}, {span} ({tzl}).</p>'
+    else:
+        coverage = '<p class="muted">Aucun historique de relevés disponible.</p>'
+    comparison = ""
+    if len(obs) >= 4 and any(v is not None for v in fc):
+        history_title = "Houle mesurée et prévue"
+        comparison = ('<p class="muted">Chaque relevé est rapproché du créneau de prévision correspondant. '
+                      'Un écart avec une prévision à un autre point de la côte ne mesure pas l’erreur du modèle.</p>')
+    forecast_reference = '<p class="muted">Aucune prévision voisine disponible pour ce créneau.</p>'
+    if near:
+        slot = datetime.fromisoformat(timefmt.hour_key(now) + ":00+00:00")
+        tz = b.get("tz") or timefmt.PARIS
+        start = timefmt.fmt(slot, tz)
+        end = timefmt.fmt(slot + timedelta(hours=1), tz)
+        forecast_reference = (f'<p class="muted" id="buoy-forecast" data-end="{end}">Hauteurs prévues pour le '
+                              f'{date_time_html(start)} ({tzl}). Consultez chaque fiche spot pour sa prévision la plus récente.'
+                              '<span hidden> Ce créneau est passé.</span></p>')
+        if generated:
+            issued = timefmt.fmt(timefmt.parse(generated), tz)
+            forecast_reference += (f'<p class="muted">Données de prévision générées le '
+                                   f'{date_time_html(issued)} ({tzl}).</p>')
+    details = ""
+    if len(obs) > 12:
+        details = (f'<details class="more"><summary>Afficher les relevés précédents</summary>'
+                   f'<table class="rel"><thead><tr>{head}</tr></thead>'
+                   f'<tbody>{rows_html(obs, len(obs), 12)}</tbody></table></details>')
+    table = (f'<div class="bcard tw"><table class="rel"><thead><tr>{head}</tr></thead>'
+             f'<tbody>{rows_html(obs, 12)}</tbody></table>{details}</div>') if obs else ""
     data = {"b": {"n": name, "lat": b["lat"], "lon": b["lon"], "hs": L["hs"]}, "base": base,
-            "s": [{"n": s["name"], "slug": s["slug"], "lat": s["lat"], "lon": s["lon"], "h": s["h"]} for k, s in near]}
+            "s": [{"n": s["name"], "slug": s["slug"], "lat": s["lat"], "lon": s["lon"], "h": s["h"],
+                   "color": spot_color(s["h"])} for k, s in near]}
     body = f"""<p class="crumb"><a href="{base}">{BRAND}</a> › <a href="../">Bouées</a> › <b>{esc(name)}</b></p>
-<span class="live{' on' if is_fresh(now, L['time'], S['lim']) else ''}{' off' if not working else ''}">Mesure réelle · <span id="bage" data-lim="{S['lim']}" data-t="{esc(L["time"])}">{esc(age_txt(now, L["time"]))}</span></span>
+<span class="live{' on' if working and fs == 'live' else ''}{' off' if not working else ''}">Mesure réelle · <span id="bage" data-lim="{S['lim']}" data-skew="{CLOCK_SKEW_H}" data-silent="{str(bool(b.get("silent"))).lower()}" data-t="{esc(t_obs)}">{reading_age(now, t_obs)}</span></span>
 <h1>{"Bouée houlographe " + esc(DE.get(name, "de " + name)) if houlo else "Bouée " + esc(name)}</h1>
 <p class="muted">{("Houlographe du réseau CANDHIS (Cerema) · station " + esc(S["ident"].replace("CANDHIS ", "")) + " · ") if houlo else esc(b["sub"][:1].upper() + b["sub"][1:]) + " · " + esc(S["ident"]) + " · "}{fr(abs(b["lat"]), 2)} °N, {fr(abs(b["lon"]), 2)} °{"O" if b["lon"] < 0 else "E"} · {esc(S["cadence"])}</p>
-{stale}
-{summary}
+{summary}{stale}{shortcuts}
 <div class="bh"><div class="mapbox"><div id="bmap"></div></div>
-<div class="cur"><span class="k">{"Dernière mesure de houle" if working else "Dernière mesure reçue"}</span><div><div class="big">{fr(L["hs"])}<small> m</small></div><div class="when">Hauteur significative des vagues</div></div><div class="cg">{cg}</div></div></div>
+<div class="cur"><span class="k">Dernière mesure disponible</span><div><div class="big">{fr(L["hs"])}<small> m</small></div><div class="when">Hauteur significative des vagues</div></div><div class="cg">{cg}</div></div></div>
 <p class="muted"><a href="{base}guide/lire-une-bouee/">Lire la hauteur, la période et la fraîcheur d’un relevé de bouée</a></p>
-<h2>Historique de la hauteur de houle (48 h)</h2><div class="bcard">{chart_svg(obs, fc, label)}</div>
-<h2>Historique des mesures</h2><div class="bcard tw"><table class="rel"><thead><tr>{head}</tr></thead><tbody>{rows_html(obs, 12)}</tbody></table>
-<details class="more"><summary>Afficher les 48 dernières heures</summary><table class="rel"><tbody>{rows_html(obs, len(obs), 12)}</tbody></table></details></div>
+<h2>{history_title}</h2>{coverage}<div class="bcard">{chart_svg(obs, fc, label, step_minutes=step_minutes)}{comparison}</div>
+<h2 id="releves">Historique des mesures</h2>{table}
 {stats_html(b.get("st"))}
-<h2>Spots autour de la bouée</h2><ul class="chips">{chips}</ul>
+<h2 id="previsions-spots">Prévisions surf des spots voisins</h2>{forecast_reference}<ul class="chips">{chips}</ul>
 <h2>Bouées voisines</h2><ul class="chips">{ochips}</ul>
 <p class="muted" style="margin-top:26px">La bouée mesure la mer à l'endroit où elle est placée, pas la taille des vagues sur un spot précis. Prévisions : voir la page de chaque spot. Pour comprendre la hauteur significative, les modèles et les limites des comparaisons, consulter <a href="../../comment-ca-marche/">la méthode Houlalah</a>.</p>
 {src}
@@ -395,19 +537,28 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
     ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "description": desc, "url": canonical, "inLanguage": "fr",
            "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"},
            "about": {"@type": "Place", "name": f"Bouée {name}", "geo": {"@type": "GeoCoordinates", "latitude": b["lat"], "longitude": b["lon"]}},
-           "dateModified": now.strftime("%Y-%m-%dT%H:%M:00")},
+           },
           {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
               {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
               {"@type": "ListItem", "position": 2, "name": "Bouées", "item": f"{site}/bouees/"},
-              {"@type": "ListItem", "position": 3, "name": name, "item": canonical}]},
-          {"@context": "https://schema.org", "@type": "Dataset", "name": f"Mesures de houle de la {wl} ({S['ident']})",
-           "description": f"Hauteur significative, hauteur maximale, période et direction de la houle, et température de l'eau mesurées par la {wl} ({S['ident']}), {S['cadence']}. Dernières 48 heures.",
-           "url": canonical, "isAccessibleForFree": True, "license": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/" if "Etalab" in S["license"] else "https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
-           "creator": {"@type": "Organization", "name": S["creator"]},
-           "spatialCoverage": {"@type": "Place", "geo": {"@type": "GeoCoordinates", "latitude": b["lat"], "longitude": b["lon"]}},
-           "temporalCoverage": (obs[0]["t"][:16] + "/" + obs[-1]["t"][:16]) if obs else L["time"][:16],
-           "variableMeasured": ["Hauteur significative des vagues", "Hauteur maximale des vagues", "Période de la houle", "Direction de la houle", "Température de l'eau"],
-           "dateModified": now.strftime("%Y-%m-%dT%H:%M:00")}]
+              {"@type": "ListItem", "position": 3, "name": name, "item": canonical}]}]
+    if obs:
+        variables = [field for key, field in (
+            ("hs", "Hauteur significative des vagues"), ("hmax", "Hauteur maximale des vagues"),
+            ("tp", "Période de pic"), ("tm", "Période moyenne"), ("dir", "Direction de la houle"),
+            ("sst", "Température de l’eau")) if any(o.get(key) is not None for o in obs)]
+        if variables:
+            dataset = {"@context": "https://schema.org", "@type": "Dataset",
+                       "name": f"Mesures de houle de la bouée {name} ({S['ident']})",
+                       "description": f"Relevés de houle de la station {S['ident']}, source : {S['source']}.",
+                       "url": canonical, "isAccessibleForFree": True,
+                       "license": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/" if "Etalab" in S["license"] else "https://marine.copernicus.eu/user-corner/service-commitments-and-licence",
+                       "creator": {"@type": "Organization", "name": S["creator"]},
+                       "spatialCoverage": {"@type": "Place", "geo": {"@type": "GeoCoordinates", "latitude": b["lat"], "longitude": b["lon"]}},
+                       "temporalCoverage": f"{obs[0]['t']}/{obs[-1]['t']}", "variableMeasured": variables}
+            if S["url"]:
+                dataset["sameAs"] = S["url"]
+            ld.append(dataset)
     return page(site, title, desc, canonical, body, ld, base=base, extra_css=EXTRA_CSS, og_image=og_image)
 
 
@@ -468,11 +619,12 @@ def generate(payload, root, site, now):
     base.mkdir(parents=True)
     (base / "index.html").write_text(index_page(site, allb, now), encoding="utf-8")
     urls = [f"{site}/bouees/"]
+    generated = (payload.get("meta") or {}).get("generated")
     for b in allb:
         d = base / b["slug"]
         d.mkdir()
         from . import share
         og = share.buoy_image(root, b, now)
-        (d / "index.html").write_text(buoy_page(site, b, allb, spots, now, og_image=og), encoding="utf-8")
+        (d / "index.html").write_text(buoy_page(site, b, allb, spots, now, og_image=og, generated=generated), encoding="utf-8")
         urls.append(f"{site}/bouees/{b['slug']}/")
     return urls

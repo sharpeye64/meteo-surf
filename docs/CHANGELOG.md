@@ -2,6 +2,14 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 1er décembre 2026 — Pilote SEO/GEO Anglet
+
+- Généralisation aux 22 fiches : métadonnées stables, relevés accessibles en HTML, couverture réelle dans le Dataset, horaires des prévisions et alternatives datées. Voir le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md).
+
+- Après relecture, le graphique indique la plage réellement couverte et interrompt les séries aux heures manquantes. La fiche date le créneau des spots voisins et actualise l’avertissement de fraîcheur sans recharger.
+
+- [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md). Dernier relevé daté, navigation vers les prévisions proches, en-têtes répétés dans l’historique et couverture Dataset alignée sur les données.
+
 ## 27/11/2026
 
 - **Règles communes site / appli, issue #4** (branche `regles-communes`, PR en revue, non publiée ; repère `avant-regles-communes`) :

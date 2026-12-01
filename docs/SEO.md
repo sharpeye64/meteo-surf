@@ -25,6 +25,8 @@
 
 ## Historique des audits et actions
 
+- **1er décembre 2026** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md).
+
 | Date | Document | Contenu |
 |---|---|---|
 | 26/11/2026 | [audit-seo-2026-11-26.md](audit-seo-2026-11-26.md) | Audit technique complet : 255 pages explorées, rendu JavaScript, ressemblance entre pages, performances |
