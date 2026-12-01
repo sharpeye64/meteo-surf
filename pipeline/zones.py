@@ -4,11 +4,11 @@ Visent les recherches larges. Tout vient des données déjà calculées : prévi
 bouées proches, caractéristiques des spots (pipeline/spots.json). Rien n'est inventé.
 """
 import html
-import json
 import statistics
 from datetime import datetime
 
-from .seo import BRAND, fr, hav, page, sector, slugify
+from . import timefmt
+from .seo import BRAND, forecast_time, fr, hav, page, sector, slugify, spot_timestamp
 from .seotext import fit, fit_desc
 
 ZONES = [
@@ -28,8 +28,9 @@ ZONES = [
 
 EXTRA_CSS = """
 table.z{width:100%;border-collapse:collapse;font-size:15px}
-table.z th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;font-weight:700}
-table.z td{padding:10px;border-top:1px solid var(--edge);vertical-align:top}
+table.z thead th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;font-weight:700}
+table.z td,table.z tbody th{padding:10px;border-top:1px solid var(--edge);vertical-align:top;text-align:left}
+table.z tbody th h3{margin:0;font-size:15px}
 table.z td small{display:block;color:var(--muted);font-size:12px}
 table.z a{color:var(--text);font-weight:600;text-decoration:none}table.z a:hover{text-decoration:underline}
 .zw{overflow-x:auto;background:var(--card);border-radius:18px;padding:6px 8px}
@@ -44,113 +45,180 @@ def _med(v):
     return statistics.median(v) if v else None
 
 
+# Secteurs vérifiés lorsqu’un nom de spot sert aussi de « commune » dans le catalogue.
+SECTORS = {
+    "Portugal Centre": {"Peniche et Baleal": {"supertubos", "baleal", "molhe-leste"}},
+    "Portugal Sud": {"Secteur d’Ericeira": {"ribeira-d-ilhas", "coxos", "sao-lourenco"}},
+}
+FEATURED = {
+    "Pays Basque": ("Anglet", "Biarritz"),
+    "Landes": ("Hossegor",),
+    "Portugal Centre": ("Peniche et Baleal",),
+    "Portugal Sud": ("Secteur d’Ericeira",),
+}
+CROSS_LINKS = {
+    "Pays Basque": ("Côte basque française.", "meteo-surf-espagne-nord", "Spots du nord de l’Espagne"),
+    "Bretagne Sud": ("Cette page couvre le secteur sud.", "meteo-surf-bretagne-nord", "Spots de Bretagne Nord"),
+    "Bretagne Nord": ("Cette page couvre le secteur nord.", "meteo-surf-bretagne-sud", "Spots de Bretagne Sud"),
+}
+esc = html.escape
+
+
+def _groups(zs, zone_key):
+    override = {slug: label for label, slugs in SECTORS.get(zone_key, {}).items() for slug in slugs}
+    groups = {}
+    for spot in zs:
+        label = override.get(spot["slug"]) or spot["commune"] or spot["name"]
+        groups.setdefault(label, []).append(spot)
+    return groups
+
+
+def _spot_table(groups, rows):
+    sections = []
+    ordered = []
+    for label, group in groups.items():
+        anchor = f"secteur-{slugify(label)}"
+        trs = [f'<tr><th scope="rowgroup" colspan="4"><h3 id="{anchor}">{esc(label)}</h3></th></tr>']
+        for s in group:
+            link = f'<th scope="row"><a href="../spots/{s["slug"]}/">{esc(s["name"])}</a></th>'
+            row = rows.get(s["slug"])
+            if row:
+                values = (f'<td>{fr(row["hs"])} m</td><td>{fr(row["tp"], 0)} s {sector(row["dir"]) or ""}</td>'
+                          f'<td>{fr(row["wind"], 0)} km/h {sector(row["wdir"]) or ""}</td>')
+            else:
+                values = '<td colspan="3">Prévision indisponible pour cette date</td>'
+            trs.append(f'<tr>{link}{values}</tr>')
+            ordered.append(s)
+        sections.append(f'<tbody aria-labelledby="{anchor}">{"".join(trs)}</tbody>')
+    table = ('<div class="zw"><table class="z"><thead><tr><th scope="col">Spot</th><th scope="col">Houle</th>'
+             '<th scope="col">Période et direction</th><th scope="col">Vent</th></tr></thead>'
+             + "".join(sections) + "</table></div>")
+    return table, ordered
+
+
+def _week_table(zs, day):
+    by_day = {}
+    for spot in zs:
+        for row in spot.get("rows") or []:
+            if row["date"] >= day and row["hs"] is not None:
+                by_day.setdefault(row["date"], []).append(row)
+    trs = []
+    for date, daily in sorted(by_day.items()):
+        h = [r["hs"] for r in daily]
+        d = datetime.fromisoformat(date)
+        period = _med([r["tp"] for r in daily])
+        wind = _med([r["wind"] for r in daily])
+        trs.append(f'<tr><th scope="row"><time datetime="{date}">{d:%d/%m/%Y}</time></th><td>{len(h)}</td>'
+                   f'<td>{fr(_med(h))} m</td><td>{fr(min(h))} à {fr(max(h))} m</td>'
+                   f'<td>{fr(period, 0)} s</td><td>{fr(wind, 0)} km/h</td></tr>')
+    if not trs:
+        return '<p>Aucune synthèse de prévisions disponible pour cette période.</p>'
+    return ('<div class="zw"><table class="z"><thead><tr><th scope="col">Jour</th><th scope="col">Spots</th>'
+            '<th scope="col">Houle médiane</th><th scope="col">Entre spots</th><th scope="col">Période</th>'
+            '<th scope="col">Vent</th></tr></thead><tbody>' + "".join(trs) + "</tbody></table></div>")
+
+
+def _observations(zs, payload):
+    from . import bouees
+
+    n = len(zs)
+    ctr = {key: sum(s[key] for s in zs) / n for key in ("lat", "lon")}
+    nearby = sorted(((hav(ctr, b), b) for b in bouees.collect(payload) if not b.get("far")), key=lambda pair: pair[0])
+    items = []
+    for km, b in nearby:
+        if km > 90 or len(items) == 4:
+            break
+        reading = b["L"]
+        try:
+            t = timefmt.parse(reading.get("time"))
+        except (TypeError, ValueError):
+            continue
+        tz = b.get("tz") or timefmt.place_tz(b["lat"], b["lon"])
+        source = esc(bouees.station(b)["source"])
+        period = f" · {fr(reading['tp'])} s" if reading.get("tp") is not None else (
+            f" · {fr(reading['tm'])} s (période moyenne)" if reading.get("tm") is not None else " · période indisponible")
+        items.append(f'<li><a href="../bouees/{b["slug"]}/">Bouée {esc(b["name"])}<small>'
+                     f'{fr(reading["hs"])} m à la bouée{period} · {forecast_time(t, tz)} '
+                     f'({esc(timefmt.tz_label(tz))}) · {source} · {round(km)} km du centre des spots suivis</small></a></li>')
+    if not items:
+        return ""
+    return ('<h2>Derniers relevés de bouées à proximité</h2>'
+            '<p class="muted">Mesures au point de la bouée, distinctes des vagues au bord. '
+            '<a href="../guide/lire-une-bouee/">Lire un relevé de bouée</a>.</p>'
+            f'<ul class="near">{"".join(items)}</ul>')
+
+
 def _zone_pages(zone, spots, payload, now, site):
-    esc = html.escape
-    zs = sorted((s for s in spots if s["region"] == zone["key"]), key=lambda s: -s["lat"])   # du nord au sud
+    zs = sorted((s for s in spots if s["region"] == zone["key"]), key=lambda s: -s["lat"])
     if not zs:
         return None
-    first = [s["rows"][0] for s in zs if s.get("rows")]
     n = len(zs)
-    communes = []
-    for s in zs:
-        if s["commune"] not in communes:
-            communes.append(s["commune"])
     name, where = zone["name"], zone["in"]
-    base = "../"
-    # lecture du jour
-    hs = [r["hs"] for r in first if r.get("hs") is not None]
-    lead = ""
-    if hs:
-        tp = _med([r["tp"] for r in first])
-        wd = _med([r["wind"] for r in first])
-        lead = (f"Aujourd'hui {where}, la houle prévue va de <b>{fr(min(hs))} m</b> à <b>{fr(max(hs))} m</b> selon le spot "
-                f"(médiane {fr(_med(hs))} m), avec une période autour de {fr(tp, 0)} s et un vent médian de {fr(wd, 0)} km/h. "
-                f"{n} spots suivis, de {esc(communes[0])} à {esc(communes[-1])}.")
-    # tableau du jour
-    trs = ""
-    for s in zs:
-        r = s["rows"][0] if s.get("rows") else None
-        if not r:
-            continue
-        trs += (f'<tr><td><a href="{base}spots/{s["slug"]}/">{esc(s["name"])}</a>{"" if s["commune"] == s["name"] else "<small>" + esc(s["commune"]) + "</small>"}</td>'
-                f'<td>{fr(r["hs"])} m</td><td>{fr(r["tp"], 0)} s {sector(r["dir"]) or ""}</td><td>{fr(r["wind"], 0)} km/h {sector(r["wdir"]) or ""}</td></tr>')
-    table_now = ('<div class="zw"><table class="z"><thead><tr><th>Spot</th><th>Houle</th><th>Période</th><th>Vent</th></tr></thead><tbody>'
-                 + trs + "</tbody></table></div>")
-    # la semaine : médiane et écart entre spots, jour par jour
-    by_day = {}
-    for s in zs:
-        for r in s.get("rows") or []:
-            by_day.setdefault(r["date"], {"label": r["label"], "dm": r["dm"], "hs": [], "tp": [], "wind": []})
-            for k in ("hs", "tp", "wind"):
-                by_day[r["date"]][k].append(r[k])
-    wk = ""
-    for date in sorted(by_day):
-        d = by_day[date]
-        h = [x for x in d["hs"] if x is not None]
-        if not h:
-            continue
-        wk += (f'<tr><td>{d["label"]} {d["dm"]}</td><td>{fr(_med(h))} m</td><td>{fr(min(h))} à {fr(max(h))} m</td>'
-               f'<td>{fr(_med(d["tp"]), 0)} s</td><td>{fr(_med(d["wind"]), 0)} km/h</td></tr>')
-    table_wk = ('<div class="zw"><table class="z"><thead><tr><th>Jour</th><th>Houle médiane</th><th>Entre spots</th><th>Période</th><th>Vent</th></tr></thead><tbody>'
-                + wk + "</tbody></table></div>")
-    # bouées proches du centre de la zone
-    ctr = {"lat": sum(s["lat"] for s in zs) / n, "lon": sum(s["lon"] for s in zs) / n}
-    bl = ""
-    try:
-        bs = []
-        for b in (payload.get("coast") or []) + (payload.get("offshore") or []):
-            L = b.get("latest") or {}
-            if L.get("hs") is None:
-                continue
-            km = hav(ctr, {"lat": float(b["lat"]), "lon": float(b["lon"])})
-            if km <= 90:
-                bs.append((km, b))
-        bs.sort(key=lambda x: x[0])
-        if bs:
-            bl = ("<h2>Mesures en mer</h2><ul class=\"near\">" + "".join(
-                f'<li><a href="{base}bouees/{slugify(b["name"])}/">Bouée {esc(b["name"])}<small>{fr(b["latest"]["hs"])} m · {round(km)} km du centre de la zone</small></a></li>' for km, b in bs[:4]) + "</ul>")
-    except Exception:
-        bl = ""
-    # profil de la zone, tiré des fiches de spots
-    kn = [s for s in zs if s.get("type")]   # spots dont la fiche est détaillée (les autres : orientation seulement, rien d'inventé)
-    beach = sum(1 for s in kn if s["type"].lower().startswith("beach"))
-    reef = sum(1 for s in kn if "reef" in s["type"].lower() or "récif" in (s.get("bottom") or "").lower() or "point" in s["type"].lower())
-    easy = sum(1 for s in kn if s.get("level") in ("Tous", "Débutant", "Débutant / longboard", "Débutant → intermédiaire"))
-    exp = sum(1 for s in kn if s.get("level") in ("Expert", "Big wave / tow-in"))
-    if kn:
-        prof = (f"{where[0].upper() + where[1:]}, Houlalah suit <b>{n} spots</b> : {beach} beach breaks"
-                + (f" et {reef} spot{'s' if reef > 1 else ''} de reef ou de roche" if reef else "")
-                + f". {easy} {'est accessible' if easy == 1 else 'sont accessibles'} aux débutants ou à tous les niveaux"
-                + (f", {exp} {'est réservé' if exp == 1 else 'sont réservés'} aux surfeurs très expérimentés" if exp else "") + ". "
-                "La houle vient surtout de l'ouest au nord-ouest ; le vent de terre (qui lisse les vagues) dépend de l'orientation de chaque plage, indiquée sur la fiche du spot.")
+    tz = timefmt.spot_tz(zs[0])
+    instant = now if now.tzinfo else now.replace(tzinfo=timefmt.zone(timefmt.PARIS))
+    today = instant.astimezone(timefmt.zone(tz)).date()
+    day = today.isoformat()
+    meta = payload.get("meta") or {}
+    issued = spot_timestamp(meta, "generated")
+    collected = spot_timestamp(meta, "forecast_fetched")
+    label = esc(timefmt.tz_label(tz))
+    edition = (f'Données de prévision générées le {forecast_time(issued, tz)} ({label}).'
+               if issued else 'Date de génération des données de prévision indisponible.')
+    if collected:
+        edition += f' Collecte la plus ancienne utilisée : {forecast_time(collected, tz)} ({label}).'
+
+    groups = _groups(zs, zone["key"])
+    daily = {s["slug"]: row for s in zs for row in s.get("rows") or []
+             if row["date"] == day and row["hs"] is not None}
+    h = [r["hs"] for r in daily.values()]
+    lead = f'Houlalah suit {n} spots {esc(where)}.'
+    if h:
+        lead += (f' Pour le {today:%d/%m/%Y}, la hauteur significative médiane prévue par spot '
+                 f'va de {fr(min(h))} à {fr(max(h))} m sur les {len(h)} spots renseignés.')
     else:
-        prof = (f"{where[0].upper() + where[1:]}, Houlalah suit <b>{n} spots</b>. Pour chacun : la houle et la période, le vent, la marée, "
-                "et si le vent est de terre ou de mer selon l'orientation de la plage.")
-    others = [z for z in ZONES if z["slug"] != zone["slug"]]
-    ol = "".join(f'<li><a href="../{z["slug"]}/">Météo surf {z["name"]}<small>{sum(1 for s in spots if s["region"] == z["key"])} spots</small></a></li>' for z in others)
-    title = fit(f"Météo surf {name} : {n} spots, houle, vent et marée | {BRAND}", f"Météo surf {name} : {n} spots, houle et marée | {BRAND}",
-                f"Météo surf {name} : houle et marée | {BRAND}", f"Météo surf {name} | {BRAND}")
-    head = f"Météo surf {where} : houle, vent et marée de {communes[0]} à {communes[-1]}."
-    desc = fit_desc(f"{head} {n} spots, prévisions sur 7 jours et mesures des bouées, mises à jour toutes les heures.",
-                    f"{head} {n} spots, prévisions 7 jours et bouées, mises à jour toutes les heures.",
-                    f"{head} {n} spots, prévisions 7 jours et bouées.")
+        lead += f' Aucune synthèse de houle disponible pour le {today:%d/%m/%Y}.'
+    links = [f'<a href="#secteur-{slugify(g)}">{esc(g)}</a>'
+             for g in FEATURED.get(zone["key"], ()) if g in groups]
+    shortcuts = ('<nav aria-label="Secteurs de surf"><p>' + ' · '.join(links) + '</p></nav>') if links else ""
+    if cross := CROSS_LINKS.get(zone["key"]):
+        note, route, text = cross
+        shortcuts += f'<p class="muted">{esc(note)} <a href="../{route}/">{esc(text)}</a>.</p>'
+    table_now, ordered = _spot_table(groups, daily)
+    table_wk = _week_table(zs, day)
+    observations = _observations(zs, payload)
+    ol = "".join(f'<li><a href="../{z["slug"]}/">Météo surf {esc(z["name"])}<small>'
+                 f'{sum(s["region"] == z["key"] for s in spots)} spots</small></a></li>'
+                 for z in ZONES if z["slug"] != zone["slug"] and any(s["region"] == z["key"] for s in spots))
+    title = fit(f"Météo surf {name} : {n} spots, houle et vent", f"Météo surf {name} : houle et vent")
+    desc = fit_desc(f"Comparez la houle, la période et le vent prévus {where} sur {n} spots. Prévisions datées et plages classées par commune ou secteur.")
     canonical = f"{site}/{zone['slug']}/"
-    body = f"""<p class="crumb"><a href="{base}">{BRAND}</a> › <b>Météo surf {esc(name)}</b></p>
+    body = f"""<p class="crumb"><a href="../">{BRAND}</a> › <b>Météo surf {esc(name)}</b></p>
 <h1>Météo surf {esc(name)}</h1>
 <p class="lead">{lead}</p>
-<p><a class="cta" href="{base}">Ouvrir la carte et les prévisions heure par heure</a></p>
-<h2>Les conditions du jour, spot par spot</h2>{table_now}
-<h2>La semaine {esc(where)}</h2>{table_wk}
-{bl}
-<h2>Les spots {esc(where)}</h2><p>{prof}</p>
-<h2>Autres zones</h2><ul class="near">{ol}<li><a href="{base}spots/">Tous les spots<small>{len(spots)} spots, de la Bretagne au Portugal</small></a></li></ul>
-<p class="muted" style="margin-top:22px">Mis à jour le {now:%d/%m/%Y à %Hh%M}. Prévisions indicatives, à confirmer sur place.</p>"""
-    ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": canonical, "inLanguage": "fr",
-           "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"}, "dateModified": now.strftime("%Y-%m-%dT%H:%M:00")},
-          {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-              {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
-              {"@type": "ListItem", "position": 2, "name": f"Météo surf {name}", "item": canonical}]}]
-    return page(site, title, desc, canonical, body, ld, base=base, extra_css=EXTRA_CSS, top=("Tous les spots", "spots/"))
+<p class="muted">{edition}</p>
+<p><a class="cta" href="../">Ouvrir la carte et les prévisions heure par heure</a></p>
+<h2>Prévisions du <time datetime="{day}">{today:%d/%m/%Y}</time> par commune et secteur</h2>
+{shortcuts}{table_now}
+<p class="muted">Valeurs de 7 h à 20 h en heure locale. Hauteur significative prévue au large.
+<a href="../guide/comprendre-la-houle/">Comprendre la hauteur, la période et la direction</a> ·
+<a href="../comment-ca-marche/">Sources et méthode de prévision</a>.</p>
+<h2>Prévisions des prochains jours {esc(where)}</h2>{table_wk}
+{observations}
+<h2>Autres zones</h2><ul class="near">{ol}<li><a href="../spots/">Tous les spots</a></li></ul>"""
+    collection = {"@context": "https://schema.org", "@type": "CollectionPage", "name": title,
+                  "description": desc, "url": canonical, "inLanguage": "fr",
+                  "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"},
+                  "mainEntity": {"@type": "ItemList", "numberOfItems": n,
+                                 "itemListElement": [{"@type": "ListItem", "position": i,
+                                                      "url": f"{site}/spots/{s['slug']}/", "name": s["name"]}
+                                                     for i, s in enumerate(ordered, 1)]}}
+    if issued:
+        collection["dateModified"] = timefmt.fmt(issued, tz)
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
+        {"@type": "ListItem", "position": 2, "name": f"Météo surf {name}", "item": canonical}]}
+    return page(site, title, desc, canonical, body, [collection, crumbs], base="../",
+                extra_css=EXTRA_CSS, top=("Tous les spots", "spots/"))
 
 
 def generate(spots, payload, root, site, now=None):

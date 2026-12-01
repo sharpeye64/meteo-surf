@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 1er décembre 2026 — SEO/GEO des régions et destinations
+
+- [Audit des douze régions](audit-seo-regions-villes.md). Comparatifs à date commune, liens par secteur, observations horodatées et métadonnées alignées sur les informations affichées.
+
 ## 1er décembre 2026 — Pilotes SEO/GEO des spots
 
 - Gabarit généralisé aux 214 fiches de la PR #32, avec dix repères locaux vérifiés et un [protocole Search Console](suivi-seo-spots-j7-j14-j28.md). La synthèse distingue dates de validité, génération du fichier et collecte des prévisions.
