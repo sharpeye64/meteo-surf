@@ -263,6 +263,12 @@ bp = (config.OUT_DIR / "bouees" / "cap-ferret" / "index.html").read_text(encodin
 # houlographe CANDHIS : vrai nom de l'appareil, numéro de station, source, Dataset ; liens vers les pages de spots (pas l'application)
 assert "<h1>Bouée houlographe du Cap Ferret</h1>" in bp and "CANDHIS 03302" in bp and "Historique des mesures" in bp and "Source des mesures" in bp, "page bouée"
 assert '"@type": "Dataset"' in bp and "../../spots/" in bp and "?spot=" not in bp.split("Spots autour")[1].split("Bouées voisines")[0]
+_anglet = (config.OUT_DIR / "bouees" / "anglet" / "index.html").read_text(encoding="utf-8")
+assert "<title>Bouée houlographe d’Anglet (06402) : mesures de houle</title>" in _anglet
+assert 'href="#releves"' in _anglet and 'id="releves"' in _anglet
+assert 'href="#previsions-spots"' in _anglet and 'id="previsions-spots"' in _anglet
+assert "<thead>" in _anglet.split('<details class="more">', 1)[1].split("</details>", 1)[0]
+assert _re.search(r'"temporalCoverage": "[^"]+\+0[12]:00/[^"]+\+0[12]:00"', _anglet)
 assert "Heure par heure" in pg and "Marées à Lacanau" in pg, "page spot : heure par heure et marées"
 # Fiches SEO : distinguer synthèse journalière, mesure en mer et disponibilité des marées.
 assert "entre 7 h et 20 h" in pg

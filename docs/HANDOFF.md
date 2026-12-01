@@ -4,6 +4,8 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point SEO/GEO
 
+- **Pilote Anglet (1er décembre)** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md). Métadonnées stables, historique accessible et raccourci vers les spots. Branche de revue `codex/seo-bouees-v2`.
+
 - **Issue #13, PR #16** — trois guides en ligne depuis le 27/11. Les quatre URL, leurs canoniques et leur présence dans le sitemap ont été vérifiées.
 - **Lot suivant** — liens contextuels en revue sur la branche `codex/seo-liens-guides`. Voir [GEO.md](GEO.md).
 

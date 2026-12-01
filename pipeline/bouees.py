@@ -281,7 +281,7 @@ def chart_svg(obs, fc, label):
             f'<circle cx="{X(n - 1):.1f}" cy="{Y(last["hs"]):.1f}" r="5.5" fill="#c8962f" stroke="#fff" stroke-width="2"/></svg><div class="leg">{legend}</div>')
 
 
-def rows_html(obs, upto, skip=0):
+def rows_html(obs, upto, skip=0, dated=False):
     lst = list(reversed(obs))
     out = []
     for i, o in enumerate(lst):
@@ -293,6 +293,8 @@ def rows_html(obs, upto, skip=0):
         t = o["t"][:16]
         label = f"{t[8:10]}/{t[5:7]} {t[11:16]}"
         lab = ("Dernier relevé · " + label) if i == 0 else label
+        if dated:
+            lab = f'<time datetime="{esc(o["t"])}">{lab}</time>'
         out.append(f'<tr class="{"now" if i == 0 else ""}"><td>{lab}</td><td class="h">{fr(o["hs"])} m{tr}</td><td>{fr(o.get("hmax"))} m</td>'
                    f'<td>{fr(o.get("tp"))} s</td><td>{sector(o.get("dir")) or "—"} {arrow(o.get("dir"), 18)}</td><td>{sst_txt(o.get("sst"))} °C</td></tr>')
     return "".join(out)
@@ -327,6 +329,9 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
     S = station(b)
     fs = fresh_state(now, L["time"], S["lim"])
     working = fs in ("live", "recent") or age_h(now, L["time"]) < 6      # station qui publie normalement
+    pilot = str(b["id"]) == "06402"  # Anglet, avant validation d'une extension
+    if pilot:
+        working = fs in ("live", "recent")
     houlo = S["kind"] == "houlographe"
     who = f"Bouée houlographe {name}" if houlo else f"Bouée {name}"
     wl = who[0].lower() + who[1:]
@@ -344,6 +349,10 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
     else:
         desc = fit_desc(f"Dernières mesures de la {wl} ({S['ident']}), {when} : {vals}. Historique, records et bouées voisines à jour.",
                         f"Dernières mesures de la {wl}, {when} : {vals}. Historique et bouées voisines à jour.")
+    if pilot:
+        title = "Bouée houlographe d’Anglet (06402) : mesures de houle"
+        desc = ("Dernier relevé daté de la bouée d’Anglet (CANDHIS 06402), historique de houle "
+                "et liens vers les prévisions des spots voisins.")
     # Résumé visible et daté : ne jamais présenter une ancienne mesure comme la houle actuelle.
     t_obs = L["time"]   # instant complet, décalage compris (issue #2) ; affichage à l'heure du lieu de la bouée
     date_obs = f"{t_obs[8:10]}/{t_obs[5:7]}/{t_obs[:4]} à {t_obs[11:16]}"
@@ -358,7 +367,8 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
                f'Source : {esc(S["source"])}. Cette valeur décrit la mer à la bouée, pas la hauteur des vagues au bord.</p>')
     canonical = f"{site}/bouees/{slug}/"
     base = "../../"
-    chips = "".join(f'<li><a href="{base}spots/{s["slug"]}/"><i class="dot" style="background:{spot_color(s["h"])}"></i><span><b>{esc(s["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(s["h"])} m</span></a></li>' for k, s in near)
+    forecast_unit = " m prévus" if pilot else " m"
+    chips = "".join(f'<li><a href="{base}spots/{s["slug"]}/"><i class="dot" style="background:{spot_color(s["h"])}"></i><span><b>{esc(s["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(s["h"])}{forecast_unit}</span></a></li>' for k, s in near)
     ochips = "".join(f'<li><a href="../{o["slug"]}/"><span aria-hidden="true">⚓</span><span><b>{esc(o["name"])}</b> <small>{round(k)} km</small></span><span class="v">{fr(o["L"]["hs"])} m</span></a></li>' for k, o in others)
     cg = (f'<div><span class="k">Vague max</span><b>{fr(L.get("hmax"))}<i> m</i></b></div><div><span class="k">Période</span><b>{fr(L.get("tp"))}<i> s</i></b></div>'
           f'<div><span class="k">Direction</span><b>{sector(L.get("dir")) or "—"} {arrow(L.get("dir"), 26)}</b></div><div><span class="k">Eau</span><b>{sst_txt(L.get("sst"))}<i> °C</i></b></div>')
@@ -372,6 +382,15 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
     src = (f'<p class="muted src">Source des mesures : {esc(S["source"])}'
            + (f', station <a href="{esc(S["url"])}" rel="noopener" target="_blank">{esc(S["ident"].replace("CANDHIS ", ""))}</a>' if S["url"] else f', {esc(S["ident"])}')
            + f' · {esc(S["license"])} · {esc(S["cadence"])} · mesures en temps réel, non validées.</p>')
+    shortcuts = ""
+    history_id = spots_id = ""
+    more_head = ""
+    if pilot:
+        history_id = ' id="releves"'
+        spots_id = ' id="previsions-spots"'
+        more_head = f"<thead><tr>{head}</tr></thead>"
+        spot_link = ' · <a href="#previsions-spots">Prévisions surf des spots voisins</a>' if near else ""
+        shortcuts = f'\n<p><a href="#releves">Historique des relevés</a>{spot_link}</p>'
     data = {"b": {"n": name, "lat": b["lat"], "lon": b["lon"], "hs": L["hs"]}, "base": base,
             "s": [{"n": s["name"], "slug": s["slug"], "lat": s["lat"], "lon": s["lon"], "h": s["h"]} for k, s in near]}
     body = f"""<p class="crumb"><a href="{base}">{BRAND}</a> › <a href="../">Bouées</a> › <b>{esc(name)}</b></p>
@@ -379,15 +398,15 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
 <h1>{"Bouée houlographe " + esc(DE.get(name, "de " + name)) if houlo else "Bouée " + esc(name)}</h1>
 <p class="muted">{("Houlographe du réseau CANDHIS (Cerema) · station " + esc(S["ident"].replace("CANDHIS ", "")) + " · ") if houlo else esc(b["sub"][:1].upper() + b["sub"][1:]) + " · " + esc(S["ident"]) + " · "}{fr(abs(b["lat"]), 2)} °N, {fr(abs(b["lon"]), 2)} °{"O" if b["lon"] < 0 else "E"} · {esc(S["cadence"])}</p>
 {stale}
-{summary}
+{summary}{shortcuts}
 <div class="bh"><div class="mapbox"><div id="bmap"></div></div>
 <div class="cur"><span class="k">{"Dernière mesure de houle" if working else "Dernière mesure reçue"}</span><div><div class="big">{fr(L["hs"])}<small> m</small></div><div class="when">Hauteur significative des vagues</div></div><div class="cg">{cg}</div></div></div>
 <p class="muted"><a href="{base}guide/lire-une-bouee/">Lire la hauteur, la période et la fraîcheur d’un relevé de bouée</a></p>
 <h2>Historique de la hauteur de houle (48 h)</h2><div class="bcard">{chart_svg(obs, fc, label)}</div>
-<h2>Historique des mesures</h2><div class="bcard tw"><table class="rel"><thead><tr>{head}</tr></thead><tbody>{rows_html(obs, 12)}</tbody></table>
-<details class="more"><summary>Afficher les 48 dernières heures</summary><table class="rel"><tbody>{rows_html(obs, len(obs), 12)}</tbody></table></details></div>
+<h2{history_id}>Historique des mesures</h2><div class="bcard tw"><table class="rel"><thead><tr>{head}</tr></thead><tbody>{rows_html(obs, 12, dated=pilot)}</tbody></table>
+<details class="more"><summary>Afficher les 48 dernières heures</summary><table class="rel">{more_head}<tbody>{rows_html(obs, len(obs), 12, dated=pilot)}</tbody></table></details></div>
 {stats_html(b.get("st"))}
-<h2>Spots autour de la bouée</h2><ul class="chips">{chips}</ul>
+<h2{spots_id}>{"Prévisions surf des spots voisins" if pilot else "Spots autour de la bouée"}</h2><ul class="chips">{chips}</ul>
 <h2>Bouées voisines</h2><ul class="chips">{ochips}</ul>
 <p class="muted" style="margin-top:26px">La bouée mesure la mer à l'endroit où elle est placée, pas la taille des vagues sur un spot précis. Prévisions : voir la page de chaque spot. Pour comprendre la hauteur significative, les modèles et les limites des comparaisons, consulter <a href="../../comment-ca-marche/">la méthode Houlalah</a>.</p>
 {src}
@@ -408,6 +427,21 @@ def buoy_page(site, b, allb, spots, now, og_image=None):
            "temporalCoverage": (obs[0]["t"][:16] + "/" + obs[-1]["t"][:16]) if obs else L["time"][:16],
            "variableMeasured": ["Hauteur significative des vagues", "Hauteur maximale des vagues", "Période de la houle", "Direction de la houle", "Température de l'eau"],
            "dateModified": now.strftime("%Y-%m-%dT%H:%M:00")}]
+    if pilot:
+        ld[0].pop("dateModified")  # la date de génération n'est pas celle du relevé
+        dataset = ld[-1]
+        if obs:
+            variables = ["Hauteur significative des vagues"]
+            for key, field in (("hmax", "Hauteur maximale des vagues"), ("tp", "Période de pic"),
+                               ("dir", "Direction de la houle"), ("sst", "Température de l’eau")):
+                if any(o.get(key) is not None for o in obs):
+                    variables.append(field)
+            dataset.update(description=f"Historique des relevés de houle de la station {S['ident']}, diffusés par le Cerema.",
+                           temporalCoverage=f"{obs[0]['t']}/{obs[-1]['t']}", variableMeasured=variables,
+                           sameAs=S["url"])
+            dataset.pop("dateModified")
+        else:
+            ld.pop()  # aucun historique à décrire
     return page(site, title, desc, canonical, body, ld, base=base, extra_css=EXTRA_CSS, og_image=og_image)
 
 
