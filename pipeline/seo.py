@@ -446,9 +446,12 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
         buoy_line = ""
     if not buoy_line:
         buoy_line = '<p class="muted">Aucune observation de référence disponible pour cette fiche.</p>'
-    from . import zones as _z
+    from . import destinations, zones as _z
     zn = next((z for z in _z.ZONES if z["key"] == sp["region"]), None)
     zone_link = f'<p class="muted" style="margin-top:18px"><a href="../../{zn["slug"]}/">Météo surf {esc(zn["name"])} : tous les spots {zn["in"]}</a></p>' if zn else ""
+    city = next((c for c in destinations.CITIES if destinations.city_spots(c, (sp,))), None)
+    if city:
+        zone_link += f'<p class="muted"><a href="../../{city.slug}/">Comparer les plages de surf à {esc(city.name)}</a></p>'
     hh = sp.get("hours") or {}
     hours_html = ""
     if hh.get("rows"):
@@ -577,16 +580,22 @@ def generate(payload, out_dir=None, site=None):
         zurls = []
     day = now.strftime("%Y-%m-%d")
     urls = [(f"{site}/", "hourly", "1.0"), (f"{site}/spots/", "daily", "0.8")] + [(u, "hourly", "0.9") for u in zurls] + [(f"{site}/{c['slug']}/", "monthly", "0.5") for c in pages.ALL] + [(u, "hourly", "0.7") for u in burls] + [(f"{site}/spots/{s['slug']}/", "hourly", "0.7") for s in spots]
-    sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
-        f"<url><loc>{u}</loc><lastmod>{day}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, f, p in urls) + "</urlset>\n"
+    editorial_dates = {f"{site}/{spec['slug']}/": spec.get("reviewed") for spec in pages.ALL}
+    entries = []
+    for u, frequency, priority in urls:
+        modified = editorial_dates.get(u, day)
+        lastmod = f"<lastmod>{modified}</lastmod>" if modified else ""
+        entries.append(f"<url><loc>{u}</loc>{lastmod}<changefreq>{frequency}</changefreq><priority>{priority}</priority></url>\n")
+    sm = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+          + "".join(entries) + "</urlset>\n")
     (root / "sitemap.xml").write_text(sm, encoding="utf-8")
     (root / "robots.txt").write_text(ROBOTS.format(site=site), encoding="utf-8")
     (root / "llms.txt").write_text(llms_txt(site, spots), encoding="utf-8")
     return len(spots) + 1 + len(pages.ALL) + len(burls) + len(zurls)
 
 
-# Robots : tout le monde est autorisé. Les moteurs de recherche des IA sont nommés explicitement (pour être cités dans
-# leurs réponses) ; les robots qui collectent pour entraîner les IA restent autorisés par la règle générale (choix à revoir
+# Robots : tout le monde est autorisé. Les agents de recherche IA sont nommés explicitement. Cet accès ne garantit
+# ni exploration ni citation ; les robots d'entraînement restent autorisés par la règle générale (choix à revoir
 # avec l'utilisateur : il suffit d'ajouter un groupe « Disallow: / » pour GPTBot, ClaudeBot, Google-Extended, CCBot).
 ROBOTS = """User-agent: *
 Allow: /
@@ -606,8 +615,10 @@ Sitemap: {site}/sitemap.xml
 
 def llms_txt(site, spots):
     """llms.txt : un résumé du site et ses pages principales, pour les assistants IA (format llmstxt.org)."""
-    from . import zones as _z
+    from . import destinations, zones as _z
     regions = "\n".join(f"- [Météo surf {z['name']}]({site}/{z['slug']}/)" for z in _z.ZONES)
+    cities = "\n".join(f"- [Comparer les plages à {city.name}]({site}/{city.slug}/)"
+                       for city in destinations.CITIES if destinations.city_spots(city, spots))
     return f"""# {BRAND}
 
 > Prévisions surf gratuites pour {len(spots)} spots de la côte atlantique, de la Bretagne au Portugal : houle (hauteur, période,
@@ -624,9 +635,13 @@ def llms_txt(site, spots):
 - [Lire une bouée houlographe]({site}/guide/lire-une-bouee/)
 - [Hauteur, période et direction]({site}/guide/comprendre-la-houle/)
 - [Modèles de houle]({site}/guide/modeles-meteo-surf/)
+- [Vent et marée pour le surf]({site}/guide/vent-maree-surf/)
 
 ## Régions
 {regions}
+
+## Destinations
+{cities}
 
 ## Données
 - Prévisions : Open-Meteo (Météo-France, DWD, ECMWF, NOAA), modèle côtier Ifremer MARC
