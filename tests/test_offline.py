@@ -252,7 +252,8 @@ import re as _re
 from pipeline import pages as _content_pages
 sm = (config.OUT_DIR / "sitemap.xml").read_text(encoding="utf-8")
 _nb = len(data["coast"]) + len(data["offshore"]) + (1 if (data.get("gascogne") or {}).get("latest") else 0)   # pages individuelles des bouées (Gascogne comprise)
-assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12, sm.count("<url>")
+from pipeline.destinations import CITIES
+assert sm.count("<url>") == len(data["spots"]) + 3 + len(_content_pages.ALL) + _nb + 12 + len(CITIES), sm.count("<url>")
 assert "Sitemap:" in (config.OUT_DIR / "robots.txt").read_text()
 pg = (config.OUT_DIR / "spots" / "lacanau" / "index.html").read_text(encoding="utf-8")
 assert "<h1>Prévisions surf à Lacanau-Océan</h1>" in pg and "application/ld+json" in pg and 'rel="canonical"' in pg and "<table>" in pg
@@ -465,6 +466,18 @@ _landes = (_root / "meteo-surf-landes" / "index.html").read_text(encoding="utf-8
 _basque = (_root / "meteo-surf-pays-basque" / "index.html").read_text(encoding="utf-8")
 assert 'id="secteur-hossegor"' in _landes
 assert all(f'id="secteur-{s}"' in _basque for s in ("anglet", "biarritz"))
+for _city, _size, _buoy, _parent in zip(CITIES, (9, 4, 5), ("anglet", "anglet", "gascogne"),
+                                       ("meteo-surf-pays-basque", "meteo-surf-pays-basque", "meteo-surf-landes")):
+    _city_html = (_root / _city.slug / "index.html").read_text(encoding="utf-8")
+    assert f'rel="canonical" href="{config.SITE_URL}/{_city.slug}/"' in _city_html
+    assert f"<loc>{config.SITE_URL}/{_city.slug}/</loc>" in sm
+    assert len(_re.findall(r'<a href="../spots/[^/]+/">', _city_html)) == _size
+    assert all(url in _city_html for _, url in _city.sources) and "Orientation indicative" in _city_html
+    assert f'href="../bouees/{_buoy}/"' in _city_html and "../bouees/saint-jean-de-luz/" not in _city_html
+    assert f'href="../{_parent}/"' in _city_html and '"@type": "ItemList"' in _city_html
+    assert 'Marées indicatives pour la date du comparatif' in _city_html
+    _parent_html = (_root / _parent / "index.html").read_text(encoding="utf-8")
+    assert f'href="../{_city.slug}/"' in _parent_html
 _zone = next(z for z in zones.ZONES if z["key"] == "Portugal Centre")
 _r = dict(date="2026-03-28", hs=1.5, tp=8, dir=270, wind=10, wdir=270)
 _spots = [

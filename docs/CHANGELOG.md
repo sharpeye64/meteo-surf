@@ -4,6 +4,8 @@
 
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
+- [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.
+
 - [Audit des douze régions](audit-seo-regions-villes.md). Comparatifs à date commune, liens par secteur, observations horodatées et métadonnées alignées sur les informations affichées.
 
 ## 1er décembre 2026 — Pilotes SEO/GEO des spots

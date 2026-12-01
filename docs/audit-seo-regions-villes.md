@@ -1,5 +1,7 @@
 # Audit et stratégie SEO/GEO des régions et destinations
 
+L’audit ci-dessous documente le lot régional initial. Après sa validation, la PR #33 ajoute les [trois destinations pilotes et leur suivi dédié](seo-destinations-pilotes.md).
+
 ## Périmètre et état vérifié
 
 Relevé du HTML public des douze URL /meteo-surf-…/ du sitemap, le 1er décembre 2026. Aucune page ville n’est présente dans le sitemap. Les index des spots et des bouées, les fiches et les guides sont les autres destinations utiles, déjà couverts par les audits précédents. Cet audit réutilise la [stratégie des spots](strategie-seo-spots.md) et le [suivi des bouées](suivi-seo-bouees-j7-j14-j28.md) sans refaire leur inventaire.

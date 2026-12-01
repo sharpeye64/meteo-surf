@@ -73,12 +73,13 @@ def _groups(zs, zone_key):
     return groups
 
 
-def _spot_table(groups, rows):
+def _spot_table(groups, rows, orientation=False):
     sections = []
     ordered = []
+    columns = 5 if orientation else 4
     for label, group in groups.items():
         anchor = f"secteur-{slugify(label)}"
-        trs = [f'<tr><th scope="rowgroup" colspan="4"><h3 id="{anchor}">{esc(label)}</h3></th></tr>']
+        trs = [f'<tr><th scope="rowgroup" colspan="{columns}"><h3 id="{anchor}">{esc(label)}</h3></th></tr>']
         for s in group:
             link = f'<th scope="row"><a href="../spots/{s["slug"]}/">{esc(s["name"])}</a></th>'
             row = rows.get(s["slug"])
@@ -87,11 +88,13 @@ def _spot_table(groups, rows):
                           f'<td>{fr(row["wind"], 0)} km/h {sector(row["wdir"]) or ""}</td>')
             else:
                 values = '<td colspan="3">Prévision indisponible pour cette date</td>'
-            trs.append(f'<tr>{link}{values}</tr>')
+            facing = f'<td>{esc(sector(s.get("ori")) or "—")}</td>' if orientation else ""
+            trs.append(f'<tr>{link}{values}{facing}</tr>')
             ordered.append(s)
         sections.append(f'<tbody aria-labelledby="{anchor}">{"".join(trs)}</tbody>')
     table = ('<div class="zw"><table class="z"><thead><tr><th scope="col">Spot</th><th scope="col">Houle</th>'
-             '<th scope="col">Période et direction</th><th scope="col">Vent</th></tr></thead>'
+             '<th scope="col">Période et direction</th><th scope="col">Vent</th>'
+             + ('<th scope="col">Orientation indicative</th>' if orientation else "") + "</tr></thead>"
              + "".join(sections) + "</table></div>")
     return table, ordered
 
@@ -118,6 +121,23 @@ def _week_table(zs, day):
             '<th scope="col">Vent</th></tr></thead><tbody>' + "".join(trs) + "</tbody></table></div>")
 
 
+def station_item(b, note="", source=None):
+    from . import bouees
+
+    reading = b["L"]
+    try:
+        t = timefmt.parse(reading.get("time"))
+    except (TypeError, ValueError):
+        return ""
+    tz = b.get("tz") or timefmt.place_tz(b["lat"], b["lon"])
+    source = esc(source or bouees.station(b)["source"])
+    period = f" · {fr(reading['tp'])} s" if reading.get("tp") is not None else (
+        f" · {fr(reading['tm'])} s (période moyenne)" if reading.get("tm") is not None else " · période indisponible")
+    return (f'<li><a href="../bouees/{b["slug"]}/">Bouée {esc(b["name"])}<small>'
+            f'{fr(reading["hs"])} m à la bouée{period} · {forecast_time(t, tz)} '
+            f'({esc(timefmt.tz_label(tz))}) · {source}{esc(note)}</small></a></li>')
+
+
 def _observations(zs, payload):
     from . import bouees
 
@@ -128,18 +148,8 @@ def _observations(zs, payload):
     for km, b in nearby:
         if km > 90 or len(items) == 4:
             break
-        reading = b["L"]
-        try:
-            t = timefmt.parse(reading.get("time"))
-        except (TypeError, ValueError):
-            continue
-        tz = b.get("tz") or timefmt.place_tz(b["lat"], b["lon"])
-        source = esc(bouees.station(b)["source"])
-        period = f" · {fr(reading['tp'])} s" if reading.get("tp") is not None else (
-            f" · {fr(reading['tm'])} s (période moyenne)" if reading.get("tm") is not None else " · période indisponible")
-        items.append(f'<li><a href="../bouees/{b["slug"]}/">Bouée {esc(b["name"])}<small>'
-                     f'{fr(reading["hs"])} m à la bouée{period} · {forecast_time(t, tz)} '
-                     f'({esc(timefmt.tz_label(tz))}) · {source} · {round(km)} km du centre des spots suivis</small></a></li>')
+        if item := station_item(b, f" · {round(km)} km du centre des spots suivis"):
+            items.append(item)
     if not items:
         return ""
     return ('<h2>Derniers relevés de bouées à proximité</h2>'
@@ -148,16 +158,10 @@ def _observations(zs, payload):
             f'<ul class="near">{"".join(items)}</ul>')
 
 
-def _zone_pages(zone, spots, payload, now, site):
-    zs = sorted((s for s in spots if s["region"] == zone["key"]), key=lambda s: -s["lat"])
-    if not zs:
-        return None
-    n = len(zs)
-    name, where = zone["name"], zone["in"]
-    tz = timefmt.spot_tz(zs[0])
+def edition_and_date(spots, payload, now):
+    tz = timefmt.spot_tz(spots[0])
     instant = now if now.tzinfo else now.replace(tzinfo=timefmt.zone(timefmt.PARIS))
     today = instant.astimezone(timefmt.zone(tz)).date()
-    day = today.isoformat()
     meta = payload.get("meta") or {}
     issued = spot_timestamp(meta, "generated")
     collected = spot_timestamp(meta, "forecast_fetched")
@@ -166,10 +170,24 @@ def _zone_pages(zone, spots, payload, now, site):
                if issued else 'Date de génération des données de prévision indisponible.')
     if collected:
         edition += f' Collecte la plus ancienne utilisée : {forecast_time(collected, tz)} ({label}).'
+    return today, edition, timefmt.fmt(issued, tz) if issued else None
 
+
+def rows_for_date(spots, day):
+    return {s["slug"]: row for s in spots for row in s.get("rows") or []
+            if row["date"] == day and row["hs"] is not None}
+
+
+def _zone_pages(zone, spots, payload, now, site):
+    zs = sorted((s for s in spots if s["region"] == zone["key"]), key=lambda s: -s["lat"])
+    if not zs:
+        return None
+    n = len(zs)
+    name, where = zone["name"], zone["in"]
+    today, edition, modified = edition_and_date(zs, payload, now)
+    day = today.isoformat()
     groups = _groups(zs, zone["key"])
-    daily = {s["slug"]: row for s in zs for row in s.get("rows") or []
-             if row["date"] == day and row["hs"] is not None}
+    daily = rows_for_date(zs, day)
     h = [r["hs"] for r in daily.values()]
     lead = f'Houlalah suit {n} spots {esc(where)}.'
     if h:
@@ -180,6 +198,11 @@ def _zone_pages(zone, spots, payload, now, site):
     links = [f'<a href="#secteur-{slugify(g)}">{esc(g)}</a>'
              for g in FEATURED.get(zone["key"], ()) if g in groups]
     shortcuts = ('<nav aria-label="Secteurs de surf"><p>' + ' · '.join(links) + '</p></nav>') if links else ""
+    from . import destinations
+
+    for city in destinations.CITIES:
+        if city.region == zone["key"] and destinations.city_spots(city, zs):
+            shortcuts += f'<p class="muted"><a href="../{city.slug}/">Comparer les spots de surf à {esc(city.name)}</a></p>'
     if cross := CROSS_LINKS.get(zone["key"]):
         note, route, text = cross
         shortcuts += f'<p class="muted">{esc(note)} <a href="../{route}/">{esc(text)}</a>.</p>'
@@ -212,8 +235,8 @@ def _zone_pages(zone, spots, payload, now, site):
                                  "itemListElement": [{"@type": "ListItem", "position": i,
                                                       "url": f"{site}/spots/{s['slug']}/", "name": s["name"]}
                                                      for i, s in enumerate(ordered, 1)]}}
-    if issued:
-        collection["dateModified"] = timefmt.fmt(issued, tz)
+    if modified:
+        collection["dateModified"] = modified
     crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
         {"@type": "ListItem", "position": 2, "name": f"Météo surf {name}", "item": canonical}]}
@@ -225,16 +248,19 @@ def generate(spots, payload, root, site, now=None):
     """Écrit root/<slug>/index.html pour chaque zone. Retourne la liste des adresses créées."""
     import shutil
     from .seo import paris_now
+    from . import destinations
     now = now or paris_now()
     urls = []
-    for z in ZONES:
-        html_ = _zone_pages(z, spots, payload, now, site)
+    rendered = [(z["slug"], _zone_pages(z, spots, payload, now, site)) for z in ZONES]
+    rendered.extend((city.slug, destinations.render(city, spots, payload, now, site))
+                    for city in destinations.CITIES)
+    for slug, html_ in rendered:
         if not html_:
             continue
-        d = root / z["slug"]
+        d = root / slug
         if d.exists():
             shutil.rmtree(d)
         d.mkdir(parents=True)
         (d / "index.html").write_text(html_, encoding="utf-8")
-        urls.append(f"{site}/{z['slug']}/")
+        urls.append(f"{site}/{slug}/")
     return urls
