@@ -4,6 +4,8 @@
 
 ## 1er décembre 2026 — Pilote SEO/GEO Anglet
 
+- Généralisation aux 22 fiches : métadonnées stables, relevés accessibles en HTML, couverture réelle dans le Dataset, horaires des prévisions et alternatives datées. Voir le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md).
+
 - Après relecture, le graphique indique la plage réellement couverte et interrompt les séries aux heures manquantes. La fiche date le créneau des spots voisins et actualise l’avertissement de fraîcheur sans recharger.
 
 - [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md). Dernier relevé daté, navigation vers les prévisions proches, en-têtes répétés dans l’historique et couverture Dataset alignée sur les données.

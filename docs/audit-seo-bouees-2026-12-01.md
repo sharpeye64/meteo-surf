@@ -99,3 +99,14 @@ Chromium, 1440 × 1000 et émulation iPhone (390 px) : carte chargée, aucun dé
 - Le graphique identifie la comparaison disponible et sa limite géographique. Pour démontrer la qualité des prévisions, commencer par comparer des prévisions **archivées avant le relevé**, au point de la bouée, à échéance et instant comparables. Attendre une couverture suffisante et publier le nombre de paires, l’échéance et l’erreur absolue avant d’en tirer une conclusion. La comparaison au spot voisin reste contextuelle.
 
 Pour favoriser le retour, privilégier la date du relevé et le lien direct vers le spot dans le haut de page. Évaluer ensuite un raccourci discret vers la bouée depuis la fiche spot choisie, puis un favori conservé localement si les visites répétées le justifient. Mesurer les retours sur la fiche et les accès aux prévisions avant d’ajouter des fonctions.
+## Généralisation aux 22 fiches après validation d’Anglet
+
+| Modification | Intérêt SEO/GEO |
+|---|---|
+| Titres et descriptions stables, nom et code officiel CANDHIS lorsqu’il est disponible | Couvre les recherches par station et par identifiant. Le résumé du résultat reste exact quand le relevé vieillit. |
+| Plage historique, unités, décalages et provenance présents dans le HTML | Permet aux moteurs et aux assistants de citer une observation datée et de distinguer mesure, historique et lacune. Les agrégats CANDHIS restent horaires. La série native des stations Copernicus à pas de 30 minutes est conservée. |
+| Liens statiques vers spots, guides et bouées alternatives datées | Relie les intentions « relevé », « comprendre » et « prévision spot » et offre un chemin lorsque le dernier relevé est ancien. Les associations existantes des bouées abritées restent prioritaires. |
+| Dataset limité aux variables effectivement affichées, dates ISO complètes, source et licence existantes | Évite d’annoncer un historique absent ou des variables absentes. Une fiche sans série conserve sa page canonique et son dernier relevé disponible. |
+| Neutralisation des valeurs de la carte au terme du créneau | Empêche que le rendu interprété comme actuel mélange un relevé de bouée et une prévision expirée. Les liens sont toujours utilisables. Il s’agit d’une correction de la présentation des données. |
+
+Aucun changement des routes, du sitemap, des calculs de prévisions, des sources ou de la sélection géographique. Voir le [protocole Search Console et l’analyse des opportunités](suivi-seo-bouees-j7-j14-j28.md) pour le suivi et les idées produit séparées.

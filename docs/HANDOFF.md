@@ -4,6 +4,8 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point SEO/GEO
 
+- La PR #31 étend le pilote aux 22 fiches. Le [protocole de suivi](suivi-seo-bouees-j7-j14-j28.md) part de la référence Search Console du 1er décembre et distingue les vérifications à J+7, J+14 et J+28. En attente de validation de publication.
+
 - **Pilote Anglet (1er décembre)** — [Audit des 22 bouées et pilote Anglet](audit-seo-bouees-2026-12-01.md). Métadonnées stables, historique accessible et raccourci vers les spots. Branche de revue `codex/seo-bouees-v2`.
 
 - **Issue #13, PR #16** — trois guides en ligne depuis le 27/11. Les quatre URL, leurs canoniques et leur présence dans le sitemap ont été vérifiées.

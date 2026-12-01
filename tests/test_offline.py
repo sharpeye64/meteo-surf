@@ -262,21 +262,40 @@ for _slug in ("comment-ca-marche", "mentions-legales", "confidentialite"):
 bp = (config.OUT_DIR / "bouees" / "cap-ferret" / "index.html").read_text(encoding="utf-8")
 # houlographe CANDHIS : vrai nom de l'appareil, numéro de station, source, Dataset ; liens vers les pages de spots (pas l'application)
 assert "<h1>Bouée houlographe du Cap Ferret</h1>" in bp and "CANDHIS 03302" in bp and "Historique des mesures" in bp and "Source des mesures" in bp, "page bouée"
-assert '"@type": "Dataset"' in bp and "../../spots/" in bp and "?spot=" not in bp.split("Spots autour")[1].split("Bouées voisines")[0]
+assert '"@type": "Dataset"' in bp and "../../spots/" in bp and "?spot=" not in bp.split('id="previsions-spots"')[1].split("Bouées voisines</h2>")[0]
 _anglet = (config.OUT_DIR / "bouees" / "anglet" / "index.html").read_text(encoding="utf-8")
 assert "<title>Bouée Anglet (06402) – Houle, période et historique</title>" in _anglet
 assert 'href="#releves"' in _anglet and 'id="releves"' in _anglet
 assert 'href="#previsions-spots"' in _anglet and 'id="previsions-spots"' in _anglet
-assert "<thead>" in _anglet.split('<details class="more">', 1)[1].split("</details>", 1)[0]
+assert '<th scope="col">' in _anglet.split('<details class="more">', 1)[1].split("</details>", 1)[0]
 assert _re.search(r'"temporalCoverage": "[^"]+\+0[12]:00/[^"]+\+0[12]:00"', _anglet)
 assert "Relevés regroupés par heure, du <time" in _anglet and "48 h" not in _anglet
-assert 'id="anglet-forecast" data-end=' in _anglet and "Données de prévision générées le" in _anglet
-from pipeline.bouees import chart_svg
+assert 'id="buoy-forecast" data-end=' in _anglet and "Données de prévision générées le" in _anglet
+from pipeline.bouees import buoy_page, chart_svg, collect, spot_forecasts
+from pipeline.timefmt import parse
 _gap = [{"t": f"2026-10-25T{h:02d}:00{offset}", "hs": 1.0}
         for h, offset in [(2, "+02:00"), (2, "+01:00"), (4, "+01:00"), (5, "+01:00")]]
-_chart = chart_svg(_gap, [1.0, None, 1.0, 1.0], "Prévision", hourly=True)
+_chart = chart_svg(_gap, [1.0, None, 1.0, 1.0], "Prévision")
 assert _chart.count('stroke="#c8962f"') == 2  # 02 h répétée : continuité réelle, puis heure manquante
 assert _chart.count('stroke="#3f8fb0"') == 1 and 'fill="#3f8fb0"' in _chart
+_half = [{"t": f"2026-03-29T{hhmm}{offset}", "hs": 1.0}
+         for hhmm, offset in [("00:30", "+00:00"), ("02:00", "+01:00"), ("03:00", "+01:00"), ("03:30", "+01:00")]]
+assert chart_svg(_half, [], "", step_minutes=30).count('stroke="#c8962f"') == 2
+_stations = collect(data)
+assert len(_stations) == 22
+for _b in _stations:
+    _page = (config.OUT_DIR / "bouees" / _b["slug"] / "index.html").read_text(encoding="utf-8")
+    assert 'id="buoy-stale"' in _page and 'id="releves"' in _page and 'class="buoy-alternatives"' in _page
+_b = next(b for b in _stations if b["slug"] == "anglet")
+_t = parse(_b["L"]["time"])
+_near = spot_forecasts(data, _t)
+for _age, _live, _warning in [(0, True, False), (1, False, False), (3, False, True), (49, False, True)]:
+    _page = buoy_page(config.SITE_URL, _b, _stations, _near, _t + timedelta(hours=_age))
+    assert ('class="live on"' in _page) == _live
+    assert ('id="buoy-stale" hidden' not in _page) == _warning
+_off = buoy_page(config.SITE_URL, {**_b, "silent": True, "obs": []}, _stations, _near, _t)
+assert 'data-silent="true"' in _off and 'class="live off"' in _off and 'class="buoy-age"' in _off
+assert '"@type": "Dataset"' not in _off and '<table' not in _off and 'Aucun historique' in _off
 assert "Heure par heure" in pg and "Marées à Lacanau" in pg, "page spot : heure par heure et marées"
 # Fiches SEO : distinguer synthèse journalière, mesure en mer et disponibilité des marées.
 assert "entre 7 h et 20 h" in pg
