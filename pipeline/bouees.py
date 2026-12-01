@@ -412,7 +412,7 @@ def buoy_page(site, b, allb, spots, now, og_image=None, generated=None):
         desc = fit_desc(f"Dernières mesures de la {wl} ({S['ident']}), {when} : {vals}. Historique, records et bouées voisines à jour.",
                         f"Dernières mesures de la {wl}, {when} : {vals}. Historique et bouées voisines à jour.")
     if pilot:
-        title = "Bouée Anglet (06402) – Houle, période et historique | Houlalah"
+        title = "Bouée Anglet (06402) – Houle, période et historique"
         desc = ("Dernier relevé daté de la bouée d’Anglet (CANDHIS 06402), historique de houle "
                 "et liens vers les prévisions des spots voisins.")
     # Résumé visible et daté : ne jamais présenter une ancienne mesure comme la houle actuelle.

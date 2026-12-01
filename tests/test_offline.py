@@ -264,7 +264,7 @@ bp = (config.OUT_DIR / "bouees" / "cap-ferret" / "index.html").read_text(encodin
 assert "<h1>Bouée houlographe du Cap Ferret</h1>" in bp and "CANDHIS 03302" in bp and "Historique des mesures" in bp and "Source des mesures" in bp, "page bouée"
 assert '"@type": "Dataset"' in bp and "../../spots/" in bp and "?spot=" not in bp.split("Spots autour")[1].split("Bouées voisines")[0]
 _anglet = (config.OUT_DIR / "bouees" / "anglet" / "index.html").read_text(encoding="utf-8")
-assert "<title>Bouée Anglet (06402) – Houle, période et historique | Houlalah</title>" in _anglet
+assert "<title>Bouée Anglet (06402) – Houle, période et historique</title>" in _anglet
 assert 'href="#releves"' in _anglet and 'id="releves"' in _anglet
 assert 'href="#previsions-spots"' in _anglet and 'id="previsions-spots"' in _anglet
 assert "<thead>" in _anglet.split('<details class="more">', 1)[1].split("</details>", 1)[0]
