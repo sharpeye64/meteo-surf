@@ -264,11 +264,19 @@ bp = (config.OUT_DIR / "bouees" / "cap-ferret" / "index.html").read_text(encodin
 assert "<h1>Bouée houlographe du Cap Ferret</h1>" in bp and "CANDHIS 03302" in bp and "Historique des mesures" in bp and "Source des mesures" in bp, "page bouée"
 assert '"@type": "Dataset"' in bp and "../../spots/" in bp and "?spot=" not in bp.split("Spots autour")[1].split("Bouées voisines")[0]
 _anglet = (config.OUT_DIR / "bouees" / "anglet" / "index.html").read_text(encoding="utf-8")
-assert "<title>Bouée houlographe d’Anglet (06402) : mesures de houle</title>" in _anglet
+assert "<title>Bouée Anglet (06402) – Houle, période et historique | Houlalah</title>" in _anglet
 assert 'href="#releves"' in _anglet and 'id="releves"' in _anglet
 assert 'href="#previsions-spots"' in _anglet and 'id="previsions-spots"' in _anglet
 assert "<thead>" in _anglet.split('<details class="more">', 1)[1].split("</details>", 1)[0]
 assert _re.search(r'"temporalCoverage": "[^"]+\+0[12]:00/[^"]+\+0[12]:00"', _anglet)
+assert "Relevés regroupés par heure, du <time" in _anglet and "48 h" not in _anglet
+assert 'id="anglet-forecast" data-end=' in _anglet and "Données de prévision générées le" in _anglet
+from pipeline.bouees import chart_svg
+_gap = [{"t": f"2026-10-25T{h:02d}:00{offset}", "hs": 1.0}
+        for h, offset in [(2, "+02:00"), (2, "+01:00"), (4, "+01:00"), (5, "+01:00")]]
+_chart = chart_svg(_gap, [1.0, None, 1.0, 1.0], "Prévision", hourly=True)
+assert _chart.count('stroke="#c8962f"') == 2  # 02 h répétée : continuité réelle, puis heure manquante
+assert _chart.count('stroke="#3f8fb0"') == 1 and 'fill="#3f8fb0"' in _chart
 assert "Heure par heure" in pg and "Marées à Lacanau" in pg, "page spot : heure par heure et marées"
 # Fiches SEO : distinguer synthèse journalière, mesure en mer et disponibilité des marées.
 assert "entre 7 h et 20 h" in pg
