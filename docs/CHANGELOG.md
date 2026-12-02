@@ -5,6 +5,7 @@
 ## 2 décembre 2026 — Acquisition du web
 
 - [Audit d’acquisition et benchmark](acquisition-growth.md), [plan 30/60/90 jours et expérimentations locales](backlog-growth-houlalah.md), [étude du widget](widget-houlalah-opportunite.md). Le lot documente les décisions à prendre avant activation des canaux.
+- [Kit opérationnel de 30 jours](kit-acquisition-30-jours.md). Base de 30 structures, communautés, messages, benchmark ciblé, dix contenus et registres à copier en privé.
 
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 

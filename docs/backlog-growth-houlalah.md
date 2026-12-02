@@ -2,6 +2,8 @@
 
 Ce plan propose des expériences, avec leurs coûts décaissés et efforts estimés. Les seuils sont des critères de décision, sans valeur de prévision. J0 commence après validation par le porteur et confirmation des pages cibles en ligne. Les prises de contact, affichages, publications et envois sont soumis à une validation préalable. Le chantier n’a lancé aucune expérience.
 
+Les étapes du mois 1, les destinataires proposés et les brouillons sont dans le [kit opérationnel](kit-acquisition-30-jours.md).
+
 ## Mesurer un usage utile
 
 - **Indicateur d’adoption** — Usages qualifiés et retours sur une autre journée dans les 14 jours, lorsqu’ils sont directement observables via les données existantes autorisées par Claude ou confirmés volontairement par des adultes ou par les partenaires. Un usage qualifié signifie consulter une prévision locale pour préparer, comparer ou expliquer les conditions d’une session. Consigner séparément les personnes volontaires distinctes et les utilisations professionnelles déclarées, avec leurs dénominateurs. Une vue de fiche est un indicateur intermédiaire.
