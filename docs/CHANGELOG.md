@@ -2,6 +2,11 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Mesure d'usage du site (branche `claude/product-analytics`, non publiée)
+
+- [Audit et plan de mesure](product-analytics.md) : GoatCounter ne compte que des pages vues ; `/?spot=x` est rangé sous `/spots/x/` (canonique lue par GoatCounter). Plan d'événements sans identifiant, rétention et North Star par repère local (exemption CNIL à confirmer), page d'avis discrète, revue hebdomadaire. Rien n'est changé sur le site.
+- Nouveau test `tests.test_mesure_audience` (job `surete`) : GoatCounter seul, une fois par page, annoncé dans Confidentialité.
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.
