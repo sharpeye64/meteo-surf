@@ -3717,31 +3717,78 @@ function validEdition(meta){
   return meta?.time?.version===2&&offsetInstant(meta.generated)&&
     (meta.forecast_fetched==null||offsetInstant(meta.forecast_fetched));
 }
-async function fetchForecastFile(name,signal){
-  const response=await fetch('data/'+name+'.json',{cache:'no-cache',priority:'high',signal});
-  if(!response.ok) throw new Error(name+'.json '+response.status);
-  return response;
+const WEATHER_CACHE='houlalah-weather-v1';
+const WEATHER_GENERATED='X-Houlalah-Generated';
+const WEATHER_REQUESTED='X-Houlalah-Requested';
+async function weatherBody(response,signal){
+  if(!response.body) throw new Error('Données météo vides');
+  const reader=response.body.getReader(), chunks=[];
+  let stalled=false;
+  const cancel=()=>{ reader.cancel().catch(()=>{}); };
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{
+    for(;;){
+      signal?.throwIfAborted();
+      const timer=setTimeout(()=>{ stalled=true; cancel(); },6000);
+      const {done,value}=await reader.read().finally(()=>clearTimeout(timer));
+      signal?.throwIfAborted();
+      if(stalled) throw new Error('Flux météo interrompu');
+      if(done) break;
+      chunks.push(value);
+    }
+    return new Blob(chunks).arrayBuffer();
+  }finally{ signal?.removeEventListener('abort',cancel); reader.releaseLock(); }
 }
-function rememberWeather(name,body,etag){
-  if(!('caches' in window)) return;
-  const headers={'Content-Type':'application/json','X-Houlalah-Cache':'1'};
-  if(etag) headers.ETag=etag;
-  caches.open('houlalah-weather-v1').then(cache=>cache.put('data/'+name+'.json',new Response(body,{headers}))).catch(()=>{});
+async function fetchForecastFile(name,signal,cached=false){
+  const path='data/'+name+'.json', started=performance.timeOrigin+performance.now();
+  let response;
+  if(cached){
+    response=await caches.match(path,{cacheName:WEATHER_CACHE});
+    if(!response&&name==='forecast') response=await caches.match(path,{cacheName:'houlalah-v1'});
+  }else{
+    response=await fetch(path,{cache:'no-cache',priority:'high',signal,headers:{'X-Houlalah-Weather-Client':'1'}});
+  }
+  if(!response?.ok) throw new Error(name+'.json '+(response?.status??'absent'));
+  if(!cached&&response.headers.has('X-Houlalah-Cache')) throw new Error('Données météo en cache');
+  const bytes=await weatherBody(response,signal), payload=JSON.parse(new TextDecoder().decode(bytes));
+  return {bytes,payload,etag:response.headers.get('ETag'),
+    requested:Number(response.headers.get(WEATHER_REQUESTED))||(cached?0:started),
+    cached};
+}
+function weatherOrder(a,b){
+  return tMs(a.meta.generated)-tMs(b.meta.generated)||(a.requested||0)-(b.requested||0);
+}
+function rememberWeather(name,file){
+  if(file.cached||!navigator.locks||!('caches' in window)) return;
+  const path=new URL('data/'+name+'.json',location.href).href, generated=file.payload.meta.generated;
+  const headers={'Content-Type':'application/json','X-Houlalah-Cache':'1',
+    [WEATHER_GENERATED]:generated,[WEATHER_REQUESTED]:String(file.requested)};
+  if(file.etag) headers.ETag=file.etag;
+  return navigator.locks.request(path,async()=>{
+    const cache=await caches.open(WEATHER_CACHE), previous=await cache.match(path);
+    if(previous){
+      const date=previous.headers.get(WEATHER_GENERATED)||(await previous.json().catch(()=>null))?.meta?.generated;
+      const requested=Number(previous.headers.get(WEATHER_REQUESTED));
+      if(offsetInstant(date)&&weatherOrder({meta:{generated},requested:file.requested},{meta:{generated:date},requested})<=0) return;
+    }
+    await cache.put(path,new Response(file.bytes,{headers}));
+  }).catch(()=>{});
 }
 let detailRequest=null;
+async function readDetail(signal,cached=false){
+  const file=await fetchForecastFile('forecast',signal,cached);
+  const digest=await globalThis.crypto?.subtle?.digest('SHA-256',file.bytes);
+  file.generation=digest?Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):null;
+  return file;
+}
 function detailFile(){
   if(!detailRequest){
-    detailRequest=fetchForecastFile('forecast').then(async response=>{
-      const bytes=await response.arrayBuffer();
-      const digest=globalThis.crypto?.subtle?.digest('SHA-256',bytes);
-      const payload=JSON.parse(new TextDecoder().decode(bytes));
-      const generation=digest?Array.from(new Uint8Array(await digest),b=>b.toString(16).padStart(2,'0')).join(''):null;
-      return {payload,generation,bytes,etag:response.headers.get('ETag'),cached:response.headers.has('X-Houlalah-Cache')};
-    }).catch(error=>{detailRequest=null; throw error;});
+    const pending=detailRequest=readDetail();
+    pending.catch(()=>{ if(detailRequest===pending) detailRequest=null; });
   }
   return detailRequest;
 }
-function prepareForecast({payload:j,generation,cached}){
+function prepareForecast({payload:j,generation,cached,requested}){
   if(!validEdition(j.meta)||!Array.isArray(j.spots)||j.spots.length!==SPOTS.length) throw new Error('Prévisions incomplètes');
   const byName=new Map(j.spots.map(x=>[x.name,x])), tides={};
   const raw=SPOTS.map((s,i)=>{ const x=byName.get(s.name); if(!x) throw new Error('Spot absent : '+s.name);
@@ -3756,15 +3803,26 @@ function prepareForecast({payload:j,generation,cached}){
   const data=SPOTS.map((s,i)=>analyse(s,raw[i].m,raw[i].w));
   if(data.some(d=>!d.days.length)) throw new Error('Séries horaires incomplètes');
   return {meta:j.meta,gascogne:j.gascogne,coast:j.coast||[],offshore:j.offshore||[],tides,reliability:j.reliability||null,
-    coef:j.tide_coef||{},raw,models,windModels,mode:'server',data,generation,cached};
+    coef:j.tide_coef||{},raw,models,windModels,mode:'server',data,generation,cached,requested};
+}
+async function readyDetail(minimum){
+  const valid=file=>{
+    const next=prepareForecast(file);
+    if(minimum?.meta&&next.generation!==minimum.generation&&weatherOrder(next,minimum)<0) throw new Error('Détail plus ancien');
+    rememberWeather('forecast',file);
+    return next;
+  };
+  const pending=detailFile();
+  try {
+    return valid(await pending);
+  }catch{
+    return valid(await readDetail(undefined,true));
+  }finally{
+    if(detailRequest===pending) detailRequest=null;
+  }
 }
 async function loadServer(){
-  try {
-    const file=await detailFile();
-    Object.assign(state,prepareForecast(file));
-    if(!file.cached) rememberWeather('forecast',file.bytes,file.etag);
-  }
-  finally { detailRequest=null; }
+  Object.assign(state,await readyDetail());
 }
 async function load(){ try{ await loadServer(); } catch(e){ console.info('Mode direct (pas de forecast.json) :', e.message); state.mode='live'; state.tides={}; state.coef={}; state.reliability=null; await loadLive(); } }
 // Pleines et basses mers à la minute (calcul harmonique) pour un jour donné, sinon null.
@@ -5863,16 +5921,31 @@ function homeDecode(j){
   return {data,meta:j.meta,coast:j.coast,offshore:j.offshore,gascogne:j.gascogne,generation:j.generation};
 }
 async function homeFetchWeather(signal){
+  const readIndex=async cached=>{
+    const file=await fetchForecastFile('home-index',signal,cached);
+    const weather=homeDecode(file.payload);
+    rememberWeather('home-index',file);
+    return {...weather,cached:file.cached,requested:file.requested};
+  };
   try{
-    const response=await fetchForecastFile('home-index',signal);
-    const body=await response.text(), weather=homeDecode(JSON.parse(body));
-    weather.cached=response.headers.has('X-Houlalah-Cache');
-    if(!weather.cached) rememberWeather('home-index',body,response.headers.get('ETag'));
-    return weather;
+    return await readIndex(false);
   }catch(error){
     if(signal.aborted) throw error;
-    await loadServer();
-    return homeFromDetail();
+    try{
+      const file=await readDetail(signal), next=prepareForecast(file);
+      rememberWeather('forecast',file);
+      return next;
+    }catch(error){
+      if(signal.aborted) throw error;
+      const [index,detail]=await Promise.all([
+        readIndex(true).catch(()=>null),
+        readDetail(signal,true).then(prepareForecast).catch(()=>null),
+      ]);
+      signal.throwIfAborted();
+      if(index&&(!detail||index.generation===detail.generation||weatherOrder(index,detail)>=0)) return index;
+      if(detail) return detail;
+      throw error;
+    }
   }
 }
 async function homeLoadAndApply(){
@@ -5880,16 +5953,19 @@ async function homeLoadAndApply(){
   const controller=HOME.weatherFetch=new AbortController();
   try{
     const weather=await homeFetchWeather(controller.signal);
-    if(!controller.signal.aborted) homeApplyWeather(weather);
+    if(!controller.signal.aborted){
+      if(weather.mode==='server') Object.assign(state,weather);
+      homeApplyWeather(weather.mode==='server'?homeFromDetail():weather);
+    }
   }catch{
     if(!controller.signal.aborted){ HOME.weatherUnavailable=true; homeWeatherStatus(); }
   }finally{
     if(HOME.weatherFetch===controller) HOME.weatherFetch=null;
   }
 }
-function homeFromDetail(){
-  const {data,meta,coast,offshore,gascogne,generation,cached}=state;
-  return {data,meta,coast,offshore,gascogne,generation,cached};
+function homeFromDetail(source=state){
+  const {data,meta,coast,offshore,gascogne,generation,cached,requested}=source;
+  return {data,meta,coast,offshore,gascogne,generation,cached,requested};
 }
 function homeStartMap(afterSearch=false){
   if(HOME.map||HOME.mapPending||!HOME.weather||!HOME.on) return;
@@ -6244,7 +6320,8 @@ function homeSearch(){
   B.innerHTML=`<div class="ho-res">${L.map(s=>{ const x=homeVal(homeHour(s),v);
     return `<a class="ho-it" data-i="${s.i}" href="spots/${slugOf(s.n)}/" style="text-decoration:none"><span class="ho-pill" style="${x==null?'':pvCellCss(x,v)}">${homeTxt(x,v)}</span><span class="ho-rn"><b>${s.n}</b><small>${s.c&&hoNz(s.c)!==hoNz(s.n)?s.c+' · ':''}${s.r}</small></span></a>`; }).join('')}<div id="hoSearchExtras"></div></div>`;
   B.querySelectorAll('[data-i]').forEach(link=>link.onclick=e=>{
-    if(!HOME.weather||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0) return;
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0) return;
+    if(!HOME.weather){ HOME.weatherFetch?.abort(); return; }
     e.preventDefault(); homeSpot(HOME.data.find(s=>s.i===+link.dataset.i),true);
   });
   homeEnrichSearch();
@@ -6267,7 +6344,7 @@ function homeEnrichSearch(){
 function homeClearQ(){ const qi=document.getElementById('hmQ'), qx=document.getElementById('hmQx'); HOME.q=''; if(qi){ qi.value=''; qi.blur(); } if(qx) qx.hidden=true; }
 function homeSpot(s,fly){
   if(!s) return;
-  if(!HOME.weather){ location.assign('spots/'+slugOf(s.n)+'/'); return; }
+  if(!HOME.weather){ HOME.weatherFetch?.abort(); location.assign('spots/'+slugOf(s.n)+'/'); return; }
   homeKeepCam(); homeClearQ(); HOME.view='spot'; HOME.sel=s.i; HOME.selB=null;
   const spot=SPOTS[s.i], cur=pickBuoy(buoyChoices(spot,HOME.weather)), bp=cur&&homeBuoyPos(cur.key);
   HOME.ref=bp?{a:{lat:s.lat,lon:s.lon},b:bp,k:Math.round(cur.km)}:null; homeRef();
@@ -6312,14 +6389,9 @@ async function homeOpenDetail(i,button){
   try{
     if(!state.data||state.generation!==HOME.weather.generation){
       if(detailRequest&&Date.now()-HOME.detailRequestedAt>60000) detailRequest=null;
-      const request=detailFile();
-      const file=await request;
-      if(detailRequest===request) detailRequest=null;
+      const next=await readyDetail(HOME.weather);
       if(!button.isConnected||!HOME.on||HOME.sel!==i) return;
-      const next=prepareForecast(file);
-      if(tMs(next.meta.generated)<tMs(HOME.weather.meta?.generated)) throw new Error('Détail plus ancien');
       Object.assign(state,next);
-      if(!file.cached) rememberWeather('forecast',file.bytes,file.etag);
     }
     if(!button.isConnected||!HOME.on||HOME.sel!==i) return;
     homeHide();

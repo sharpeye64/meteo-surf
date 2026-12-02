@@ -5,37 +5,44 @@ const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const SHELL = ['./', 'brand/symbol.svg', 'brand/wordmark.svg', 'brand/favicon.svg'];
 const WEATHER = ['data/home-index.json', 'data/forecast.json'].map(path => new URL(path, self.registration.scope).href);
 
+async function attempt(action) {
+  try { return await action(); } catch { return null; }
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL_CACHE)
+  event.waitUntil(attempt(() => caches.open(SHELL_CACHE)
     .then(cache => Promise.allSettled(SHELL.map(url => cache.add(url))))
-    .then(() => self.skipWaiting()));
+  ).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     // Conserver le dernier détail téléchargé avant la mise à jour de la PWA.
-    const keys = await caches.keys();
-    if (keys.includes('houlalah-v1')) {
-      const current = await caches.open(WEATHER_CACHE);
-      const legacy = await caches.open('houlalah-v1');
-      const request = WEATHER[1];
-      const previous = await legacy.match(request);
-      if (previous?.ok && !await current.match(request)) {
-        await current.put(request, new Response(previous.body, {
-          headers: { 'Content-Type': 'application/json', 'X-Houlalah-Cache': '1' },
-        }));
-      }
+    const request = WEATHER[1];
+    if (self.navigator.locks) {
+      await attempt(() => self.navigator.locks.request(request, async () => {
+        if (!await caches.has('houlalah-v1')) return;
+        const current = await caches.open(WEATHER_CACHE);
+        const legacy = await caches.open('houlalah-v1');
+        const previous = await legacy.match(request);
+        if (previous?.ok && !await current.match(request)) {
+          await current.put(request, new Response(previous.body, {
+            headers: { 'Content-Type': 'application/json', 'X-Houlalah-Cache': '1' },
+          }));
+        }
+        await caches.delete('houlalah-v1');
+      }));
     }
-    await Promise.all(keys.filter(key => key.startsWith('houlalah-') && key !== SHELL_CACHE && key !== WEATHER_CACHE)
-      .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
 
 async function networkFirst(request, cacheName, weather, keepAlive) {
-  const cache = await caches.open(cacheName);
-  const saved = weather ? await cache.match(request) : null;
+  const cache = await attempt(() => caches.open(cacheName));
+  const saved = weather ? await attempt(() => cache?.match(request)) : null;
   const etag = saved?.headers.get('ETag');
   const headers = new Headers(request.headers);
+  const clientFallback = headers.has('X-Houlalah-Weather-Client');
+  headers.delete('X-Houlalah-Weather-Client');
   if (etag) headers.set('If-None-Match', etag);
   const controller = new AbortController();
   // Le délai couvre l'obtention de la réponse, comme dans la version précédente.
@@ -49,13 +56,16 @@ async function networkFirst(request, cacheName, weather, keepAlive) {
       return new Response(saved.body, { headers: validated });
     }
     if (response.status >= 500) throw new Error('Serveur indisponible');
-    if (!weather && response.ok && !response.redirected) keepAlive(cache.put(request, response.clone()).catch(() => {}));
+    if (!weather && cache && response.ok && !response.redirected) keepAlive(attempt(() => cache.put(request, response.clone())));
     return response;
   } catch (error) {
-    const hit = saved || await cache.match(request);
+    // Servir aussi les onglets ouverts avant la mise à jour. Le nouveau client
+    // arbitre lui-même entre les deux fichiers météo.
+    if (weather) return (!clientFallback && saved) || new Response(null, { status: 503 });
+    const hit = await attempt(() => cache?.match(request));
     if (hit) return hit;
     if (request.mode === 'navigate') {
-      const shell = await cache.match('./');
+      const shell = await attempt(() => cache?.match('./'));
       if (shell) return shell;
     }
     throw error;
@@ -70,13 +80,13 @@ self.addEventListener('fetch', event => {
     const weather = WEATHER.includes(url.href);
     event.respondWith(networkFirst(request, weather ? WEATHER_CACHE : SHELL_CACHE, weather, work => event.waitUntil(work)));
   } else if (CDN.includes(url.hostname)) {
-    const cache = caches.open(SHELL_CACHE);
+    const cache = attempt(() => caches.open(SHELL_CACHE));
     const network = cache.then(async store => {
       const response = await fetch(request);
-      if (response.ok || response.type === 'opaque') await store.put(request, response.clone()).catch(() => {});
+      if (store && (response.ok || response.type === 'opaque')) await attempt(() => store.put(request, response.clone()));
       return response;
     });
     event.waitUntil(network.catch(() => {}));
-    event.respondWith(cache.then(async store => (await store.match(request)) || network));
+    event.respondWith(cache.then(async store => (await attempt(() => store?.match(request))) || network));
   }
 });

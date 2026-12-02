@@ -12,6 +12,14 @@ Le format de la PR #21 est produit à partir du fichier final par le robot exist
 - L’index et le détail vivent séparément. Si un clic reçoit une nouvelle édition complète, seul le détail bascule. Au retour, l’accueil reconstruit sa carte à partir de cette édition, au lieu de combiner valeurs, bouées ou modèles de deux sorties. Un détail dont la date de génération précède celle de la carte laisse la fiche datée disponible.
 - Le service worker précharge la coque et les logos. Les fichiers météo sont revalidés sur le réseau et conservés après validation. La PWA reprend la dernière copie réellement téléchargée en cas de panne réseau ou serveur, avec l’indication de copie et l’heure de collecte. Les mesures gardent leur propre horodatage et les créneaux expirés sortent de la sélection courante. Une première visite de la carte suffit pour retrouver l’index hors ligne. Le détail hors ligne nécessite un premier téléchargement ou un détail déjà conservé par l’ancien service worker.
 
+### Stabilisation après la dernière revue
+
+L’accueil essaie l’index, puis le détail sur le réseau. Si les deux échouent, il revalide les copies locales et utilise l’édition exploitable la plus récente. À édition identique, la copie de l’index suffit pour l’accueil. Le détail dispose du même repli après erreur HTTP ou de contenu. Si sa seule copie est plus ancienne que la carte affichée, le lien vers la fiche datée reste disponible.
+
+Le délai de lecture est remis à zéro à chaque bloc reçu. Six secondes sans activité après les en-têtes interrompent la lecture et déclenchent le repli. Un stockage indisponible laisse les requêtes réseau fonctionner. Les écritures dans Cache Storage sont sérialisées entre onglets par fichier. L’heure de génération, puis l’ordre de départ des requêtes à la même minute, empêchent une écriture tardive de rétablir une ancienne copie. Si le verrou est indisponible, le navigateur continue à lire les copies existantes et à utiliser le réseau.
+
+Le banc Chromium et WebKit rejoue index 404 et détail 503, JSON invalide, réponses interrompues après les en-têtes, flux bloqué, absence de détail local et stockage refusé. Il vérifie aussi le retour vers une fiche datée lorsque le détail en cache précède la carte, et la conservation des deux fichiers récents après une écriture tardive dans un autre onglet.
+
 ## Benchmark avant et après
 
 Chromium sur poste Windows, profil iPhone 15 Pro émulé, 150 ms, 1,6 Mbit/s descendant et 0,75 Mbit/s montant, CPU ×4. Les deux versions reçoivent la même édition publique du 2 décembre à 12 h 05, servie localement avec le même gzip. MapLibre, ses polices et son fond restent servis par les CDN. Un parcours ouvre l’accueil, saisit « Anglet », attend si nécessaire les valeurs, sélectionne « Les Cavaliers », puis ouvre le détail dès que le bouton apparaît. Le résultat précoce est également cliquable vers la fiche statique, selon le test dédié. Temps depuis la navigation, exprimés en secondes.

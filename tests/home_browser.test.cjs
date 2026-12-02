@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { gzipSync } = require('node:zlib');
+const { once } = require('node:events');
 const { chromium, webkit, devices } = require('playwright-core');
 
 const [fixture, output] = process.argv.slice(2);
@@ -25,9 +26,14 @@ const next = JSON.parse(full);
 next.spots[0].marine.wave_height[0] += 0.1;
 const changed = Buffer.from(JSON.stringify(next));
 assert.notEqual(hash(changed), hash(full));
+const revisedIndex = JSON.parse(index);
+revisedIndex.generation = hash(changed);
+revisedIndex.spots[0].rows[0][0] = next.spots[0].marine.wave_height[0];
 const withoutCounter = html => html.replace(/<script data-goatcounter=[^>]+><\/script>/, '');
 const baseline = withoutCounter(execFileSync('git', ['show', '432e2e1:web/index.html'], { cwd: root, encoding: 'utf8' }));
 const current = withoutCounter(fs.readFileSync(path.join(web, 'index.html'), 'utf8'));
+// Les tests de pannes isolent les fichiers météo, indépendamment du CDN du fond de carte.
+const weatherOnly = current.replace('function homeLoadLib(){', 'function homeLoadLib(){ return new Promise(()=>{});');
 const baseWorker = execFileSync('git', ['show', '432e2e1:web/sw.js'], { cwd: root });
 // La variante exploratoire lance la bibliothèque après le premier rendu du champ.
 const parallel = current.replace('await homeLoadAndApply();', `requestAnimationFrame(()=>{
@@ -38,6 +44,7 @@ const parallel = current.replace('await homeLoadAndApply();', `requestAnimationF
 assert.notEqual(parallel, current);
 const variants = { before: baseline, after: current, parallel };
 const requests = [];
+const outages = new Map(), revised = new Set();
 const type = file => ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.css': 'text/css' })[path.extname(file)] || 'application/octet-stream';
 const assets = new Map();
@@ -56,18 +63,39 @@ const server = http.createServer(async (req, res) => {
   const file = parts.join('/');
   let version = scenario.replace(/-(?:cold|warm)-\d+$/, '');
   if (!(version in variants)) version = 'after';
+  const failure = outages.get(scenario)?.[file];
+  if (failure === '404' || failure === '503') {
+    res.writeHead(Number(failure), { 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  if (failure === 'invalid' || failure === 'malformed') {
+    send(req, res, failure === 'invalid' ? '{"meta":{}}' : '{"meta":', type(file));
+    return;
+  }
+  if (failure === 'partial' || failure === 'stall') {
+    res.writeHead(200, {'Content-Type':type(file),'Content-Length':1000,'Cache-Control':'no-store'});
+    res.write('{"meta":');
+    const timer=setTimeout(()=>res.destroy(),failure==='partial'?100:15000);
+    await once(res,'close');
+    clearTimeout(timer);
+    return;
+  }
   let reply;
   if (file === 'data/home-index.json') {
     if (scenario === 'slow') await new Promise(resolve => setTimeout(resolve, 2200));
     if (scenario === 'missing') { res.writeHead(404).end(); return; }
     if (scenario === 'cut') { res.destroy(); return; }
-    reply = send(req, res, scenario === 'corrupt' ? '{"version":1}' : index, type(file));
+    reply = send(req, res, revised.has(scenario) ? JSON.stringify(revisedIndex) : scenario === 'corrupt' ? '{"version":1}' : index, type(file));
   } else if (file === 'data/forecast.json') {
-    reply = send(req, res, scenario === 'changed' ? changed : full, type(file));
+    reply = send(req, res, scenario === 'changed' || revised.has(scenario) ? changed : full, type(file));
   } else if (file === '') {
-    reply = send(req, res, variants[version], type('index.html'));
+    const isolated = scenario === 'resilience' || scenario === 'storage-unavailable';
+    reply = send(req, res, isolated ? weatherOnly : variants[version], type('index.html'));
   } else if (file === 'sw.js' && version === 'before') {
     reply = send(req, res, baseWorker, type(file));
+  } else if (file === 'sw.js' && scenario === 'storage-unavailable') {
+    const worker = fs.readFileSync(path.join(web,'sw.js'),'utf8');
+    reply = send(req,res,"caches.open=async()=>{throw new Error('Stockage indisponible');};\n"+worker,type(file));
   } else {
     const candidates = file.endsWith('/') ? [path.join(fixture, file, 'index.html')] : [path.join(web, file)];
     if (file === 'spots/les-cavaliers/') candidates.push(path.join(fixture, 'cavaliers.html'));
@@ -205,6 +233,142 @@ async function checks(browser, base) {
   } finally { await context.close(); }
 }
 
+async function cacheResilience(browser,base){
+  const indexFile='data/home-index.json', fullFile='data/forecast.json';
+  const {page,context,errors}=await mobile(browser,{worker:true});
+  await page.addInitScript(()=>{
+    window.unhandledWeather=[];
+    addEventListener('unhandledrejection',event=>window.unhandledWeather.push(String(event.reason)));
+  });
+  const home=base+'/resilience/', detail=home+'?spot=les-cavaliers';
+  const stored=(page,file)=>page.waitForFunction(async path=>!!await caches.match(path,{cacheName:'houlalah-weather-v1'}),file);
+  try{
+    await page.goto(home);
+    await weatherReady(page);
+    await stored(page,indexFile);
+    await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    // L'index seul permet encore une carte lorsque les deux fichiers réseau échouent.
+    outages.set('resilience',{[indexFile]:'404',[fullFile]:'503'});
+    await page.reload();
+    await weatherReady(page);
+    assert.equal(await page.evaluate(()=>HOME.weather.cached),true);
+    assert.match(await page.locator('#hoStatus').textContent(),/Copie enregistrée.*Prévisions collectées/);
+    assert(!(await page.evaluate(path=>caches.match(path,{cacheName:'houlalah-weather-v1'}).then(Boolean),fullFile)));
+    await search(page).fill('Anglet');
+    await result(page).click();
+    await page.locator('#hoGo').click();
+    await page.locator('#hoStaticDetail').waitFor();
+    assert.equal(await page.locator('#hoStaticDetail').getAttribute('href'),'spots/les-cavaliers/');
+
+    outages.delete('resilience');
+    await page.goto(detail);
+    await detailed(page).waitFor();
+    await stored(page,fullFile);
+    for (const [first,second] of [['404','503'],['malformed','invalid'],['partial','partial'],['stall','404']]){
+      outages.set('resilience',{[indexFile]:first,[fullFile]:second});
+      const partial=first==='partial'?page.waitForResponse(response=>response.url().endsWith(indexFile)&&response.status()===200):null;
+      await page.goto(home,{waitUntil:'domcontentloaded'});
+      if(partial) await partial;
+      await weatherReady(page);
+      assert.equal(await page.evaluate(()=>HOME.weather.cached),true);
+      assert.equal(await page.evaluate(()=>HOME.weather.generation),hash(full));
+      assert.deepEqual(await page.evaluate(()=>window.unhandledWeather),[]);
+      assert.match(await page.locator('#hoStatus').textContent(),/Copie enregistrée/);
+      await page.goto(detail,{waitUntil:'domcontentloaded'});
+      await detailed(page).waitFor();
+      assert.equal(await page.evaluate(()=>state.cached),true);
+      assert.equal(await page.evaluate(()=>state.generation),hash(full));
+      assert.deepEqual(await page.evaluate(()=>window.unhandledWeather),[]);
+      // WebKit signale aussi les ruptures HTTP injectées comme erreurs de transport.
+      if(first==='partial'&&process.env.PERF_WEBKIT) assert(errors.splice(0).every(message=>message==='Load failed'));
+      else assert.deepEqual(errors,[]);
+      console.log('OK pannes simultanées',first,second);
+    }
+    // Deux onglets valident leurs données à des moments différents, dans la même minute.
+    outages.delete('resilience');
+    const other=await context.newPage();
+    await other.clock.setFixedTime(now);
+    await other.goto(home);
+    await weatherReady(other);
+    await page.evaluate(async names=>{
+      window.delayedFiles=await Promise.all(names.map(name=>fetchForecastFile(name)));
+      const store=await caches.open('houlalah-weather-v1');
+      await store.put('data/previous-forecast.json',await store.match('data/forecast.json'));
+    },['home-index','forecast']);
+    revised.add('resilience');
+    await other.evaluate(async()=>{
+      const index=await fetchForecastFile('home-index');
+      homeDecode(index.payload);
+      window.currentIndex=index;
+      const detail=await readDetail();
+      prepareForecast(detail);
+      await Promise.all([rememberWeather('home-index',index),rememberWeather('forecast',detail)]);
+    });
+    await page.evaluate(()=>Promise.all(window.delayedFiles.map((file,i)=>rememberWeather(i?'forecast':'home-index',file))));
+    await page.evaluate(async()=>{
+      const store=await caches.open('houlalah-weather-v1');
+      await store.delete('data/home-index.json');
+      const put=Cache.prototype.put;
+      Cache.prototype.put=async function(path,response){
+        if(String(path).endsWith('/data/home-index.json')){
+          await new Promise(resolve=>{window.releaseOldWrite=resolve;});
+        }
+        return put.call(this,path,response);
+      };
+    });
+    const earlyWrite=page.evaluate(()=>rememberWeather('home-index',window.delayedFiles[0]));
+    await page.waitForFunction(()=>typeof window.releaseOldWrite==='function');
+    const laterWrite=other.evaluate(()=>rememberWeather('home-index',window.currentIndex));
+    try {
+      await other.waitForFunction(async()=> (await navigator.locks.query()).pending.some(lock=>lock.name.endsWith('/data/home-index.json')),null,{timeout:5000});
+    } finally { await page.evaluate(()=>window.releaseOldWrite()); }
+    await Promise.all([earlyWrite,laterWrite]);
+    outages.set('resilience',{[indexFile]:'invalid',[fullFile]:'503'});
+    await other.reload();
+    await weatherReady(other);
+    assert.equal(await other.evaluate(()=>HOME.weather.generation),hash(changed));
+    await page.goto(detail);
+    await detailed(page).waitFor();
+    assert.equal(await page.evaluate(()=>state.generation),hash(changed));
+
+    // Un détail mis en cache avant la carte courante doit laisser le repli statique.
+    await page.evaluate(async()=>{
+      const store=await caches.open('houlalah-weather-v1');
+      await store.put('data/forecast.json',await store.match('data/previous-forecast.json'));
+      await store.delete('data/previous-forecast.json');
+    });
+    outages.set('resilience',{[fullFile]:'503'});
+    await other.reload();
+    await weatherReady(other);
+    await search(other).fill('Anglet');
+    await result(other).click();
+    await other.locator('#hoGo').click();
+    await other.locator('#hoStaticDetail').waitFor();
+    assert.equal(await other.evaluate(()=>HOME.weather.generation),hash(changed));
+    assert(!new URL(other.url()).searchParams.has('spot'));
+    assert.deepEqual(errors,[]);
+    console.log('OK une écriture tardive ne remplace ni l’index ni le détail plus récents');
+  }finally{
+    outages.delete('resilience');
+    revised.delete('resilience');
+    await context.close();
+  }
+  const unavailable=await mobile(browser,{worker:true});
+  try{
+    const {page,context}=unavailable;
+    await context.addInitScript(()=>{ caches.open=async()=>{throw new Error('Stockage indisponible');}; });
+    await page.goto(base+'/storage-unavailable/');
+    await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    await page.reload();
+    await weatherReady(page);
+    assert.equal(await page.evaluate(()=>HOME.weather.cached),false);
+    await page.goto(base+'/storage-unavailable/?spot=les-cavaliers');
+    await detailed(page).waitFor();
+    assert.equal(await page.evaluate(()=>state.cached),false);
+    assert.deepEqual(unavailable.errors,[]);
+    console.log('OK stockage indisponible : la carte et le détail utilisent le réseau');
+  }finally{ await unavailable.context.close(); }
+}
 async function throttleMobile(context,page,bypassCache){
   const session=await context.newCDPSession(page);
   await session.send('Network.enable');
@@ -282,7 +446,7 @@ async function mapJourney(browser,base,mode,run){
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await (process.env.PERF_WEBKIT?webkit:chromium).launch({args:process.env.PERF_WEBKIT?[]:['--enable-unsafe-swiftshader']});
   try {
-    if(!process.env.PERF_SKIP_CHECKS) await checks(browser,base);
+    if(!process.env.PERF_SKIP_CHECKS){ await checks(browser,base); await cacheResilience(browser,base); }
     if(output){
       const report={engine:browser.version(),fixture:hash(full),generation:parsed.meta.generated,network:{latencyMs:150,downloadKbps:1600,uploadKbps:750,cpu:4},runs:[],maps:[]};
       const save=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
