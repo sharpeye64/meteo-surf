@@ -16,11 +16,10 @@ from typing import NamedTuple
 from . import config, timefmt
 
 # Mesure d'audience (docs/product-analytics.md) : copie identique dans web/index.html (vérifié par tests.test_mesure_audience).
-# GoatCounter ne compte plus seul : chemin = adresse sans paramètres (sauf ?spot= d'un spot connu), jamais la canonique ; seuls
-# ref/utm_* propres partent ; événements une fois par chargement ; « Ne plus être compté » (skipgc) : count.js n'est même pas chargé.
+# GoatCounter ne compte plus seul : chemin = adresse sans paramètres (sauf « /?spot= » d'un spot connu, sur l'accueil seulement), jamais la canonique ; seuls
+# ref/utm_* propres partent ; événements une fois par chargement ; « Ne plus être compté » (skipgc) : le script de GoatCounter n'est même pas chargé.
 GC_HEAD = """<script>/* mesure d'audience : docs/product-analytics.md */
-(function(){var W=window,L=location,S=new URLSearchParams(L.search),sp=S.get("spot"),Q=[],D={},R=0,q="",
-P0=L.pathname+(sp&&/^[a-z0-9-]{2,60}$/.test(sp)?"?spot="+sp:"");
+(function(){var W=window,L=location,S=new URLSearchParams(L.search),sp=S.get("spot"),Q=[],D={},R=0,q="",P0=L.pathname;
 ["ref","utm_source","utm_medium","utm_campaign"].forEach(function(k){var v=S.get(k);if(v&&/^[\\w.-]{1,40}$/.test(v))q+=(q?"&":"?")+k+"="+v});
 function off(){try{return localStorage.getItem("skipgc")==="t"}catch(e){return false}}
 function send(v){if(!off())W.goatcounter.count(v)}
@@ -29,7 +28,7 @@ W.goatcounter={no_onload:true,no_events:true};
 W.hlPage=function(p){put({path:p})};
 W.hlTrack=function(n){if(D[n])return;D[n]=1;put({path:"ev/"+n,title:n,event:true})};
 W.hlGcReady=function(){var g=W.goatcounter,gd=g.get_data;if(!g.count||R)return;g.get_data=function(v){var d=gd(v);d.q=q;return d};
-function go(){if(R)return;if(document.readyState==="loading")return document.addEventListener("DOMContentLoaded",go);R=1;if(sp&&typeof SPOTS!=="undefined"&&typeof slugOf==="function"&&!SPOTS.some(function(x){return slugOf(x.name)===sp}))P0=L.pathname;send({path:P0});Q.splice(0).forEach(send)}
+function go(){if(R)return;if(document.readyState==="loading")return document.addEventListener("DOMContentLoaded",go);R=1;if(L.pathname==="/"&&sp&&/^[a-z0-9-]{2,60}$/.test(sp)&&typeof SPOTS!=="undefined"&&typeof slugOf==="function"&&SPOTS.some(function(x){return slugOf(x.name)===sp}))P0+="?spot="+sp;send({path:P0});Q.splice(0).forEach(send)}
 if(document.visibilityState==="hidden"){document.addEventListener("visibilitychange",function f(){if(document.visibilityState!=="visible")return;document.removeEventListener("visibilitychange",f);go()})}else go()};
 document.addEventListener("DOMContentLoaded",function(){if(document.querySelector("[data-hl-prevision]"))W.hlTrack("prevision")});
 if(off())return;var s=document.createElement("script");s.async=true;s.dataset.goatcounter="https://houlalah.goatcounter.com/count";

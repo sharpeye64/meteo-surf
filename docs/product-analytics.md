@@ -171,6 +171,17 @@ Lecture des pages publiques de GoatCounter : [conditions](https://www.goatcounte
   - La page RGPD de GoatCounter dit seulement qu'un bandeau n'est « probablement » pas nécessaire et conseille de consulter un juriste. **Ce n'est pas une preuve de conformité de notre dispositif.**
   - L'opposition (`skipgc`) écrit une clé dans le navigateur, à la demande du visiteur et pour son seul choix : c'est une écriture nécessaire au service demandé.
   - Les événements n'ajoutent aucune lecture ni écriture sur l'appareil, et aucune donnée sur la personne. Ils reçoivent le même traitement que les pages vues.
+- **Ce que cela veut dire** (revue finale de René) : l'absence de cookie et d'identifiant **ne démontre pas à elle seule** l'exemption CNIL ni la conformité du traitement. La CNIL demande d'examiner la configuration précise ([CNIL, mesurer la fréquentation](https://www.cnil.fr/fr/mesurer-la-frequentation-de-vos-sites-web-et-de-vos-applications)). Cette PR **ne tranche pas** ce point.
+- **Décision du responsable de traitement, à prendre avant tout déploiement** (le porteur, avec l'avis de René). Elle est à consigner ici, avec sa date :
+
+  | Option | Ce qu'elle implique | Coût |
+  |---|---|---|
+  | A. Demander un DPA à l'opérateur de GoatCounter, et la durée de conservation | Un e-mail du porteur ; on déploie seulement si la réponse est satisfaisante | 0 € |
+  | B. Héberger GoatCounter nous-mêmes (logiciel libre), chez un hébergeur de l'UE qui fournit un DPA | Un serveur à maintenir ; durée de conservation maîtrisée | Abonnement d'hébergement : **validation du porteur nécessaire** |
+  | C. Un autre outil de mesure européen qui fournit un DPA et une configuration exemptée documentée | Nouvel outil, donc nouvel audit | Souvent payant : **validation du porteur nécessaire** |
+  | D. Accepter le risque en l'état | Décision motivée et écrite du responsable | 0 € |
+
+  _Décision : en attente._ Aucune de ces options n'est mise en œuvre dans cette PR. Le niveau B reste exclu dans tous les cas.
 
 ## 4. Exemption CNIL : ce qu'il faudrait démontrer pour le niveau B
 
@@ -250,7 +261,7 @@ Codex garde le SEO et le GEO : pages générées, canoniques, maillage, Search C
 ### Comment ça marche
 
 - **Un seul bloc de mesure** (`GC_HEAD` dans `pipeline/seo.py`), **copié à l'identique** dans `web/index.html` ; le test refuse toute différence. Il remplace l'ancienne balise GoatCounter et il :
-  - désactive le comptage automatique (`no_onload`) et compte lui-même la page d'entrée **une seule fois**. Le chemin est l'adresse **sans ses paramètres**, sauf `?spot=` quand le spot existe (vérifié avec la liste `SPOTS`, une fois la page chargée). La canonique n'est **jamais** lue : **A1 est corrigé sans toucher au SEO** ;
+  - désactive le comptage automatique (`no_onload`) et compte lui-même la page d'entrée **une seule fois**. Le chemin est l'adresse **sans ses paramètres**, sauf `?spot=` **sur l'accueil `/` seulement**, et seulement pour un spot de la liste `SPOTS` (vérifié une fois la page chargée). Sur toute autre page (`/spots/…/`, `/bouees/…/`, `/guide/…/`), ou si la liste est absente, c'est le chemin seul. La canonique n'est **jamais** lue : **A1 est corrigé sans toucher au SEO** ;
   - n'envoie que `ref`, `utm_source`, `utm_medium` et `utm_campaign`, et seulement si leur valeur est propre (lettres, chiffres, `.`, `_`, `-`, 40 caractères au plus). `fbclid`, `gclid`, `da` et tout autre paramètre sont retirés ;
   - offre `hlTrack(nom)`, qui ne compte chaque événement qu'**une fois par chargement de page**, et `hlPage(chemin)` pour les changements de spot. Les deux gardent les envois en file d'attente tant que GoatCounter n'est pas chargé ;
   - attend qu'un onglet ouvert en arrière-plan devienne visible avant de compter ;
@@ -265,7 +276,11 @@ Seulement deux changements dans `pipeline/seo.py` : la ligne GoatCounter du `<he
 
 ### Vérifications faites
 
-- **Tests automatisés** : `tests/mesure_site.test.js` (nouveau, 20 cas, avec un faux GoatCounter) : chemins, paramètres filtrés, spot inconnu, file d'attente, une fois par chargement, opposition sans chargement du script, onglet caché, page encore en chargement, stockage bloqué, page spot. `tests/test_mesure_audience.py` : bloc identique partout, événements bornés, page spot marquée, opposition présente. Les deux sont ajoutés au job `surete`. Toutes les suites existantes du robot et du site restent vertes.
+- **Tests automatisés**, tous dans le job `surete` :
+  - `tests/mesure_site.test.js` (25 cas, faux GoatCounter) : chemins, `?spot=` refusé hors de l'accueil (`/spots/mundaka/?spot=autre`, `/guide/…/?spot=…`, `/bouees/…/?spot=…`) ou pour un spot inconnu, paramètres filtrés, file d'attente, une fois par chargement, opposition sans chargement du script, onglet caché, page encore en chargement, stockage bloqué, page spot ;
+  - `tests/mesure_countjs.test.js` (15 cas) : **le vrai `count.js`** de GoatCounter (copie figée `tests/fixtures/goatcounter-count.js`, licence ISC, empreinte SHA-256 vérifiée), exécuté dans un environnement isolé. Aucune requête réseau : l'envoi est intercepté, et toute autre voie d'envoi fait échouer le test. Il vérifie le chemin réel malgré une canonique différente, le marqueur d'événement, la campagne filtrée, le referrer, le titre, l'absence de doublon, l'absence de toute requête après opposition (avant ou pendant la visite) ;
+  - `tests/test_mesure_audience.py` : bloc identique partout, événements bornés, page spot marquée, opposition présente, et **aucun appel direct à GoatCounter** hors du bloc commun (`web/index.html`, tout `pipeline/`, pages générées). Il aurait détecté l'ancien `render_v1`.
+  - Toutes les suites existantes du robot et du site restent vertes.
 - **Navigateur, requêtes réelles** : copie locale du site, avec un serveur de test qui redirige le compteur vers lui-même et note chaque requête. **Aucune requête vers houlalah.goatcounter.com : les statistiques réelles ne sont pas faussées.** Constaté sur ordinateur (1366 px) et sur téléphone (375 px) :
   - entrée `/?spot=lacanau-ocean&utm_source=test&fbclid=…` : chemin `/` (spot inconnu), seul `utm_source` transmis ;
   - entrée `/?spot=mundaka` : chemin `/?spot=mundaka`, canonique toujours `/spots/mundaka/` ;
@@ -275,4 +290,4 @@ Seulement deux changements dans `pipeline/seo.py` : la ligne GoatCounter du `<he
   - guide → application : `ev/nav/guide-prevision` ;
   - opposition : **zéro requête** et `count.js` non chargé, dans l'application comme sur les pages spots ; après « Être compté à nouveau », comptage normal ; un rechargement compte une fois de plus, sans doublon ;
   - aucune régression visuelle constatée sur la prévision (ordinateur) et sur l'accueil (téléphone) ; aucune erreur de console liée au code.
-- **Pas vérifiable avant publication** : l'arrivée des données dans le vrai tableau de bord GoatCounter. Le format des requêtes est celui de `count.js` (même fonction `count`), mais il faudra le confirmer à la première revue après publication ([guide](guide-goatcounter.md)).
+- **Pas vérifiable avant publication** : l'arrivée des données dans le vrai tableau de bord GoatCounter. Le format des requêtes est vérifié avec le vrai `count.js`, mais la **réception** côté GoatCounter hébergé reste à confirmer à la première revue après une publication autorisée ([guide](guide-goatcounter.md)). Les essais en navigateur sont des essais locaux.

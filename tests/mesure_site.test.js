@@ -38,19 +38,20 @@ function run({ url, skip = false, hidden = false, prevision = false, storageThro
 let fails = 0;
 const eq = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fails++; console.log(`[${ok ? 'OK' : 'ÉCHEC'}] ${name} : ${JSON.stringify(got)}${ok ? '' : ' (attendu ' + JSON.stringify(want) + ')'}`); };
 
-{ const r = run({ url: '/?spot=lacanau-ocean&utm_source=insta&fbclid=ABC123&da=b' });
+const SP = ['Lacanau', 'Hossegor', 'Mundaka'];
+{ const r = run({ url: '/?spot=lacanau&utm_source=insta&fbclid=ABC123&da=b', spots: SP });
   eq('réglages : pas de comptage automatique de GoatCounter', [r.ctx.goatcounter.no_onload, r.ctx.goatcounter.no_events], [true, true]);
   eq('count.js chargé une fois, en async, vers notre compteur', r.scripts.map(x => [x.src, x.async, x.dataset.goatcounter, x.onload === r.ctx.hlGcReady]), [['https://gc.zgo.at/count.js', true, 'https://houlalah.goatcounter.com/count', true]]);
   r.ctx.hlTrack('prevision'); r.ctx.hlTrack('prevision'); r.ctx.hlPage('/?spot=hossegor');
   eq('rien ne part avant le chargement de GoatCounter', r.sent.length, 0);
   r.load();
-  eq('ordre : entrée, puis file d\'attente', r.sent.map(x => x.p), ['/?spot=lacanau-ocean', 'ev/prevision', '/?spot=hossegor']);
+  eq('ordre : entrée, puis file d\'attente', r.sent.map(x => x.p), ['/?spot=lacanau', 'ev/prevision', '/?spot=hossegor']);
   eq('paramètres : seule une source de campagne propre part', r.sent[0].q, '?utm_source=insta');
   eq('événement marqué comme tel', [r.sent[1].e, r.sent[1].t], [true, 'prevision']);
   r.ctx.hlTrack('prevision'); r.ctx.hlTrack('carte/ouverte'); r.ctx.hlTrack('carte/ouverte');
   eq('une fois par chargement', r.sent.map(x => x.p).slice(3), ['ev/carte/ouverte']);
   r.ctx.hlGcReady();
-  eq('pas de second comptage d\'entrée si GoatCounter se recharge', r.sent.filter(x => x.p === '/?spot=lacanau-ocean').length, 1); }
+  eq('pas de second comptage d\'entrée si GoatCounter se recharge', r.sent.filter(x => x.p === '/?spot=lacanau').length, 1); }
 
 { const r = run({ url: '/?spot=%3Cscript%3E&ref=a%20b' }); r.load();
   eq('spot invalide et ref douteux écartés', [r.sent[0].p, r.sent[0].q], ['/', '']); }
@@ -73,12 +74,18 @@ const eq = (name, got, want) => { const ok = JSON.stringify(got) === JSON.string
 { const r = run({ url: '/', storageThrows: true }); r.load();
   eq('stockage bloqué : le site fonctionne et compte', r.sent.map(x => x.p), ['/']); }
 
-{ const r = run({ url: '/?spot=lacanau-ocean', spots: ['Lacanau', 'Hossegor'] }); r.load();
-  eq('application : spot inconnu non compté', r.sent.map(x => x.p), ['/']);
-  const k = run({ url: '/?spot=hossegor', spots: ['Lacanau', 'Hossegor'] }); k.load();
-  eq('application : spot connu compté', k.sent.map(x => x.p), ['/?spot=hossegor']); }
+// ?spot= : seulement sur l'accueil, et seulement pour un spot de la liste (revue de René, commit cf6c2d3)
+for (const [url, spots, want, name] of [
+  ['/?spot=inconnu', SP, '/', 'accueil, spot inconnu'],
+  ['/?spot=hossegor', SP, '/?spot=hossegor', 'accueil, spot connu'],
+  ['/?spot=hossegor', null, '/', "accueil sans liste de spots : rien d'artificiel"],
+  ['/spots/mundaka/?spot=autre', SP, '/spots/mundaka/', 'page spot avec ?spot= étranger'],
+  ['/spots/mundaka/?spot=mundaka', null, '/spots/mundaka/', 'page spot, liste absente'],
+  ['/guide/comprendre-la-houle/?spot=mundaka', SP, '/guide/comprendre-la-houle/', 'guide avec ?spot='],
+  ['/bouees/anglet/?spot=mundaka', null, '/bouees/anglet/', 'page bouée avec ?spot='],
+]) { const r = run({ url, spots }); r.load(); eq(`chemin : ${name}`, r.sent.map(x => x.p), [want]); }
 
-{ const r = run({ url: '/?spot=hossegor', loading: true }); r.load();
+{ const r = run({ url: '/?spot=hossegor', loading: true, spots: SP }); r.load();
   eq('page encore en chargement : on attend la fin', r.sent.length, 0);
   r.doc.readyState = 'interactive'; r.fire('DOMContentLoaded');
   eq('puis une seule page vue', r.sent.map(x => x.p), ['/?spot=hossegor']); }

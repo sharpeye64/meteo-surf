@@ -34,7 +34,7 @@ GoatCounter range les événements dans la même liste que les pages, souvent av
 
 - Un événement veut dire : **« au moins une fois pendant cette visite »**. Si quelqu'un ajoute trois favoris dans la même visite, `ev/favori/ajout` compte **1**.
 - Pour une proportion, comparez deux colonnes « Visitors », par exemple : _visites avec prévision ÷ visites du site_. Ne mélangez pas avec d'autres colonnes.
-- Les visiteurs qui ont choisi « Ne plus être compté », qui ont un bloqueur de publicité ou qui naviguent sans JavaScript ne sont pas comptés. Les chiffres sont donc **un peu en dessous** de la réalité.
+- Les visiteurs qui ont choisi « Ne plus être compté », qui ont un bloqueur de publicité ou qui naviguent sans JavaScript ne sont pas comptés. Les chiffres sont donc **sous-comptés, dans une proportion inconnue** (aucun moyen de la mesurer) : comparez les semaines entre elles, sans en tirer un nombre exact de visiteurs.
 - **Pas de rétention** (qui revient à J+1, J+7, J+30) : ce n'est volontairement pas mesuré pour l'instant (voir [product-analytics.md](product-analytics.md), niveau B).
 
 ## 4. La fiche de la semaine (à recopier)
