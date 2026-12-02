@@ -1,0 +1,28 @@
+{
+  "engine": "159.0.8154.6",
+  "fixture": "13e4e511ea492133e629baef0b7c7d9bfa01451e5dcc746a68273cb754b77cd7",
+  "generation": "2026-12-02T12:05+01:00",
+  "network": {
+    "latencyMs": 150,
+    "downloadKbps": 1600,
+    "uploadKbps": 750,
+    "cpu": 4
+  },
+  "runs": [],
+  "maps": [
+    {
+      "mode": "before",
+      "run": 1,
+      "firstMarkerMs": 9700,
+      "basemapMs": 28903,
+      "clicked": false
+    },
+    {
+      "mode": "after",
+      "run": 1,
+      "firstMarkerMs": 5622,
+      "basemapMs": 24952,
+      "clicked": true
+    }
+  ]
+}

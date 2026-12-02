@@ -2,6 +2,25 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Préparation du lancement
+
+- [Branche de recette et procédure de publication](recette-lancement.md), avec comparaison SEO, mesure du parcours mobile et arbitrages en attente.
+
+## 2 décembre 2026 — Diagnostic de performance web
+
+- [Analyse du chargement mobile](audit-performance-web.md) et comparaison locale de quatre variantes. Le prototype sert de banc de mesure pour la revue.
+- [Intégration en revue](performance-web/integration.md) de la recherche sur catalogue, de l’index cartographique et d’un cache validé par édition.
+- [Stabilisation du repli météo](performance-web/integration.md#stabilisation-après-la-dernière-revue) quand les deux fichiers échouent, avec protection des dernières copies valides entre onglets.
+
+## 1er décembre 2026 — Guides scientifiques et SEO/GEO
+
+- [Audit et architecture des guides](audit-seo-geo-guides.md). Trois guides consolidés, cas d’archive Gascogne traçable, guide vent et marée, dates éditoriales et liens de retour sur les 18 spots des destinations pilotes. [Suivi SEO/GEO](suivi-seo-geo-guides.md).
+
+## 2 décembre 2026 — Audit des prévisions aux bouées
+
+- [Audit reproductible des archives](forecast-accuracy-audit.md). Métriques descriptives de hauteur significative à la bouée, paires communes et limites de l’évaluation du mélange et de la correction.
+- [Observatoire hebdomadaire indépendant](forecast-observatory.md), protocole à 30, 60 et 90 jours et [diagnostic des trous d’Anglet](forecast-anglet-gaps.md).
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.

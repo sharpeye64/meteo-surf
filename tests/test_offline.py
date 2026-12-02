@@ -388,6 +388,24 @@ assert "Comment lire une bouée houlographe ?" in _guide
 assert "../../bouees/" in _guide and "../../brand/symbol.svg" in _guide
 assert "/guide/lire-une-bouee/" in (config.OUT_DIR / "sitemap.xml").read_text(encoding="utf-8")
 assert "guide/lire-une-bouee/" in _method
+_new_guide_url = f"{config.SITE_URL}/guide/vent-maree-surf/"
+assert f"<loc>{_new_guide_url}</loc><lastmod>{_content_pages.REVIEWED}</lastmod>" in sm
+assert f"<loc>{config.SITE_URL}/mentions-legales/</loc><changefreq>" in sm
+_shore = (config.OUT_DIR / "guide/vent-maree-surf/index.html").read_text(encoding="utf-8")
+assert "datePublished" not in _shore and '"dateModified": "2026-12-01"' in _shore
+assert '"datePublished": "2026-11-27"' in _guide
+_guides_index = (config.OUT_DIR / "guide/index.html").read_text(encoding="utf-8")
+assert 'href="vent-maree-surf/"' in _guides_index and "guide/vent-maree-surf/" in _method
+_models = (config.OUT_DIR / "guide/modeles-meteo-surf/index.html").read_text(encoding="utf-8")
+assert "2026-11.jsonl#L323" in _models and "2,58 m" in _models and "−0,42 m" in _models
+_backlinks = {c.slug: 0 for c in CITIES}
+for _url in _spot_urls:
+    _slug = _url.rstrip("/").rsplit("/", 1)[1]
+    _spot_html = (config.OUT_DIR / "spots" / _slug / "index.html").read_text(encoding="utf-8")
+    for _city in CITIES:
+        if f'href="../../{_city.slug}/">Comparer les plages de surf' in _spot_html:
+            _backlinks[_city.slug] += 1
+assert list(_backlinks.values()) == [9, 4, 5], _backlinks
 # Les liens contextuels doivent apparaître dans le contenu et viser des pages générées.
 for _source, _target in [("bouees/cap-ferret", "guide/lire-une-bouee"), ("spots/lacanau", "guide/comprendre-la-houle")]:
     _source_dir = config.OUT_DIR / _source
@@ -412,6 +430,8 @@ for _spec in _content_pages.ALL:
     _dir = config.OUT_DIR / _spec["slug"]
     _html = (_dir / "index.html").read_text(encoding="utf-8")
     assert _html.count("<h1>") == 1
+    if _spec["slug"].startswith("guide/"):
+        assert '"@type": "Article"' in _html and '"headline":' in _html
     assert f'/{_spec["slug"]}/' in sm
     assert f'/{_spec["slug"]}/"' in _html
     assert _spec["h1"] in _html
@@ -538,6 +558,7 @@ assert '"addressCountry": "ES"' in _es.read_text(encoding="utf-8"), _es
 _rb = (_root / "robots.txt").read_text(encoding="utf-8")
 assert "OAI-SearchBot" in _rb and "Claude-SearchBot" in _rb and "Sitemap:" in _rb
 _ll = (_root / "llms.txt").read_text(encoding="utf-8")
+assert _new_guide_url in _ll and all(f"/{city.slug}/" in _ll for city in CITIES)
 assert _ll.startswith("# Houlalah") and "/bouees/" in _ll and "/meteo-surf-landes/" in _ll
 print("éditeur, à propos, pays, robots IA et llms.txt OK")
 

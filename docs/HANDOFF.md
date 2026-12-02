@@ -2,7 +2,24 @@
 
 _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / appli), par Claude Code._
 
+## Point lancement
+
+- [Recette de lancement](recette-lancement.md) sur `codex/integration-lancement` avec #39, #34 et #37. #35 en essai isolé, #40 en attente de revue. Autorisation du porteur et validation de René avant production.
+
+## Point performance web
+
+- La PR #39 poursuit le [diagnostic mobile](audit-performance-web.md) avec [l’intégration de l’index, la recherche anticipée et le cache](performance-web/integration.md) sur `codex/performance-web`. Repli validé en cas de panne simultanée de l’index et du détail. Recette physique et vérification conjointe avec Atlantic Signature et la PR #35 avant fusion.
+
 ## Point SEO/GEO
+
+- **Guides scientifiques en revue** — [Audit et architecture](audit-seo-geo-guides.md), [protocole de suivi](suivi-seo-geo-guides.md). Branche `codex/seo-geo-guides`. Les apports de la #15 déjà intégrés dans `main` via la #16 sont conservés.
+
+## Point observatoire scientifique
+
+- **Mesure de qualité en revue** — [Audit des archives aux points des bouées](forecast-accuracy-audit.md) sur `codex/forecast-accuracy-audit`. Scripts hors ligne et coupe vérifiable. Les conclusions comparatives demandent davantage d’épisodes indépendants.
+- **Observatoire en revue** — [Workflow indépendant et registre immuable](forecast-observatory.md). Activation planifiée après intégration du workflow à la branche par défaut.
+
+## Suivi SEO/GEO
 
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.
 - **PR #33** — [Destinations pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md), sans extension à d’autres communes.

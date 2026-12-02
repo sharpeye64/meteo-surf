@@ -2,17 +2,22 @@
 
 Texte rédigé d'après le fonctionnement réel du pipeline (voir CLAUDE.md). À relire si une source ou un outil change.
 """
+from datetime import date
+
 from .seo import BRAND, page
 
 CONTACT = "contact@houlalah.fr"
+REVIEWED = "2026-12-01"
+FIRST_GUIDES = "2026-11-27"
 
 HOW = {
     "slug": "comment-ca-marche",
+    "reviewed": REVIEWED,
     "title": f"Comment {BRAND} calcule ses prévisions de surf",
-    "desc": "D'où viennent les prévisions de houle, de vent et de marée de Houlalah, comment elles sont corrigées avec les bouées et comment leur fiabilité est mesurée.",
+    "desc": "D'où viennent les prévisions de houle, de vent et de marée de Houlalah, comment la hauteur est ajustée et ce que mesurent les comparaisons à Gascogne.",
     "h1": "Comment ça marche",
     "body": """
-<p class="lead">Houlalah est un service indépendant de prévisions surf de la Bretagne au Portugal. Il combine plusieurs estimations de hauteur significative de vagues en mer et affiche les observations des bouées avec leur date de mesure. Voici comment lire ces données, comment elles sont calculées et quelles sont leurs limites.</p>
+<p class="lead">Houlalah combine les hauteurs de vagues prévues par plusieurs modèles. Il affiche à part les relevés des bouées, avec l’heure de mesure. Le vent, les périodes et les marées ont leurs propres méthodes. Voici comment lire ces données, comment elles sont calculées et quelles sont leurs limites.</p>
 
 <h2>La houle : plusieurs modèles croisés</h2>
 <p>La hauteur significative des vagues est calculée par moyenne pondérée des modèles disponibles : Météo-France MFWAM, DWD EWAM, ECMWF WAM et NOAA GFS-Wave, accessibles via <a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo</a>, et le modèle côtier <a href="https://marc.ifremer.fr/">Ifremer MARC</a> lorsqu'il couvre le point de prévision. Les poids sont renormalisés selon les valeurs disponibles. La période, la direction et les composantes de houle proviennent de la prévision marine de référence d'Open-Meteo : elles ne font pas l'objet de la même moyenne pondérée. L'accord entre modèles décrit leur dispersion, pas une probabilité que la prévision soit exacte.</p>
@@ -32,6 +37,7 @@ HOW = {
 
 <h2>La marée et le coefficient</h2>
 <p>Les horaires de pleine et de basse mer sont issus de calculs harmoniques indépendants à partir de mesures REFMAR (Shom), pour les spots associés à un port de référence. Le coefficient est estimé à partir de la marée de Brest. Les horaires ne sont pas disponibles pour tous les spots. Ces calculs indicatifs ne constituent pas les prédictions officielles du Shom.</p>
+<p>Pour la lecture au bord, consulte le <a href="../guide/vent-maree-surf/">guide du vent et de la marée pour le surf</a>.</p>
 
 <h2>La fiabilité, mesurée</h2>
 <p>Les archives permettent actuellement de comparer des hauteurs prévues au point de la bouée Gascogne avec ses mesures, à 24, 48, 72 et 96 heures après l’heure d’archivage de la prévision, sur une fenêtre de 30 jours. L'écart absolu moyen indique l'amplitude moyenne de l'erreur, et le biais moyen indique une tendance à surestimer ou sous-estimer. Les résultats ne sont calculés que si suffisamment de comparaisons sont disponibles. Ils ne constituent pas une validation de la hauteur au bord ni du mélange corrigé sur chaque spot. Une comparaison complète des modèles à d'autres bouées reste un chantier en cours.</p>
@@ -91,15 +97,16 @@ PRIVACY = {
 
 ABOUT = {
     "slug": "a-propos",
+    "reviewed": REVIEWED,
     "title": f"À propos de {BRAND}",
-    "desc": f"{BRAND} : des prévisions surf gratuites de la Bretagne au Portugal, vérifiées avec les mesures réelles des bouées en mer. Qui, quoi, comment, contact.",
+    "desc": f"{BRAND} publie des prévisions surf et des relevés de bouées datés, de la Bretagne au Portugal. Projet indépendant et non commercial.",
     "h1": f"À propos de {BRAND}",
     "type": "AboutPage",
     "body": f"""
 <p class="lead">{BRAND} donne des prévisions surf gratuites pour plus de 200 spots de la côte atlantique, de la Bretagne au Portugal, et permet de les confronter aux observations des bouées en mer.</p>
 
 <h2>Pourquoi {BRAND}</h2>
-<p>Une prévision de houle reste une estimation. Pour savoir si elle tient la route, le plus simple est de la confronter à ce que mesurent réellement les bouées. {BRAND} affiche donc, à côté de chaque prévision, la dernière mesure disponible d'une bouée de référence, son âge et, lorsque les données le permettent, une comparaison entre prévision et mesure. À chacun ensuite de se faire sa propre idée : le site ne donne pas d'avis sur les conditions.</p>
+<p>Une prévision de houle reste une estimation. Pour savoir si elle tient la route, le plus simple est de la confronter à ce que mesurent réellement les bouées. {BRAND} affiche donc, lorsqu’une bouée pertinente est disponible, son dernier relevé et son âge. Les comparaisons publiées précisent le lieu et la période qu’elles couvrent. À chacun ensuite de se faire sa propre idée : le site ne donne pas d'avis sur les conditions.</p>
 
 <h2>Ce que vous trouvez sur le site</h2>
 <ul>
@@ -122,6 +129,8 @@ ABOUT = {
 
 GUIDE_BUOY = {
     "slug": "guide/lire-une-bouee",
+    "reviewed": REVIEWED,
+    "published": FIRST_GUIDES,
     "title": "Comment lire une bouée houlographe ? | Houlalah",
     "desc": "Comprendre la hauteur significative, la période, la direction et la fraîcheur des mesures de houle avant de les comparer aux prévisions.",
     "h1": "Comment lire une bouée houlographe ?",
@@ -130,15 +139,16 @@ GUIDE_BUOY = {
 <p class="lead">Une bouée décrit l'état de la mer à son emplacement. Pour interpréter une mesure, lis ensemble la hauteur significative, la période, la direction et l'heure du relevé.</p>
 <dl class="fiche"><div><dt>Hauteur significative</dt><dd>Hs · en mètres</dd></div><div><dt>Période et direction</dt><dd>Tp / Tm · secteur</dd></div><div><dt>Fraîcheur</dt><dd>Date et heure</dd></div></dl>
 <h2>Hauteur significative ou vague maximale ?</h2>
-<p>La hauteur significative (Hs) caractérise l'état de mer. La moyenne du tiers des vagues les plus hautes en donne une approximation intuitive. Un houlographe peut aussi l’estimer à partir du spectre, qui répartit l’énergie par fréquence. On parle alors de Hm0, calculée comme quatre fois la racine carrée de la variance de l’élévation de la surface. La hauteur maximale, lorsqu'elle est disponible, décrit une vague individuelle observée pendant la mesure. Ni l'une ni l'autre n'est une mesure de la taille au bord.</p>
+<p>La hauteur significative (Hs) caractérise l'état de mer. Dans une série de vagues, H1/3 est la moyenne des hauteurs du tiers le plus haut. Une autre estimation, Hm0, se calcule à partir du spectre de l’élévation de la surface : Hm0 = 4 × √m0, avec m0 en m² et Hm0 en mètres. Les deux estimations sont proches dans des conditions usuelles, mais reposent sur des calculs différents. La hauteur maximale, lorsqu'elle est disponible, décrit une vague individuelle observée pendant la mesure. Ni l'une ni l'autre n'est une mesure de la taille au bord.</p>
 <figure class="guide-figure"><svg viewBox="0 0 540 230" role="img" aria-label="Six vagues fictives de 0,7 à 2,2 mètres, les deux plus hautes en or"><g fill="#5795B7"><rect x="35" y="144" width="55" height="42" rx="4"/><rect x="115" y="120" width="55" height="66" rx="4"/><rect x="195" y="138" width="55" height="48" rx="4"/><rect x="355" y="102" width="55" height="84" rx="4"/></g><g fill="#E9C694"><rect x="275" y="54" width="55" height="132" rx="4"/><rect x="435" y="78" width="55" height="108" rx="4"/></g><path d="M20 186H510" stroke="#F3EFE6"/><g fill="#F3EFE6" font-size="15" text-anchor="middle"><text x="62" y="135">0,7</text><text x="142" y="111">1,1</text><text x="222" y="129">0,8</text><text x="302" y="45">2,2</text><text x="382" y="93">1,4</text><text x="462" y="69">1,8</text></g><text x="20" y="216" fill="#F3EFE6" font-size="14">Hauteurs individuelles (m) · ordre d'observation</text></svg><figcaption>Exemple simplifié de six vagues : le tiers supérieur contient 2,2 et 1,8 m, soit une moyenne de 2,0 m. Hmax = 2,2 m. En pratique, les houlographes exploitent des séries bien plus longues.</figcaption></figure><p><b>Comment le lire :</b> si la bouée indique Hs 2 m, tu ne dois pas t'attendre à des vagues toutes identiques. Hmax renseigne sur un extrême de la fenêtre observée, pas sur un maximum possible dans les prochaines heures. La définition spectrale de Hs utilisée par certains instruments est une estimation statistique proche de cette moyenne.</p><h2>Période et direction : lire les deux ensemble</h2>
-<p>La période de pic (Tp) est l’inverse de la fréquence où la densité spectrale est la plus élevée. La période moyenne (Tm) est une autre statistique : ne les compare pas comme si elles étaient identiques. La direction de provenance indique d'où viennent les vagues. Une mer peut contenir plusieurs trains de houle ; une direction unique n'en décrit pas toute la complexité.</p>
+<p>La période de pic (Tp) est l’inverse de la fréquence où la densité spectrale est la plus élevée. La période moyenne (Tm) est une autre statistique, dont la définition dépend du produit ou de l’instrument. Vérifie le libellé de la source avant de comparer deux relevés. La direction de provenance indique d'où viennent les vagues. Une mer peut contenir plusieurs trains de houle ; une direction unique n'en décrit pas toute la complexité.</p>
 <h2>La mesure est-elle récente ?</h2>
 <p>Vérifie l'heure du relevé plutôt que l'heure de mise à jour du site. Les stations CANDHIS publient normalement des mesures toutes les 30 minutes ; les retards ou interruptions restent possibles. Une ancienne observation ne décrit pas nécessairement la mer actuelle.</p>
 <p><b>Exemple fictif :</b> une mesure de 08 h 30 consultée à 11 h a 2 h 30 d'âge, même si le site a été régénéré à 10 h 55. Avant de conclure à une montée ou à une baisse de houle, consulte la série des relevés plutôt qu'un chiffre isolé.</p><h2>Comparer la bouée à une prévision</h2>
 <p>Privilégie une comparaison au même emplacement et à la même heure. Une prévision à un spot voisin peut différer pour des raisons géographiques. L'exposition de la côte, la bathymétrie et la marée influencent le déferlement ; une bouée ne suffit donc pas à déterminer la taille au bord.</p>
 <h2>Observer les stations</h2>
 <ul class="near"><li><a href="../../bouees/cap-ferret/">Cap Ferret<small>Houlographe CANDHIS</small></a></li><li><a href="../../bouees/anglet/">Anglet<small>Houlographe CANDHIS</small></a></li><li><a href="../../bouees/gascogne/">Gascogne<small>Bouée du large</small></a></li></ul>
+<p>Sur le comparatif <a href="../../meteo-surf-anglet/">des plages d’Anglet</a>, ouvre le relevé de la station CANDHIS 06402. Repère son heure et sa période, puis l’heure de validité sur la fiche des Cavaliers. La proximité des deux points ne suffit pas pour comparer leurs valeurs comme une erreur de prévision.</p>
 <p><a class="cta" href="../../bouees/">Toutes les bouées</a></p>
 <h2>Sources et méthode</h2>
 <p>Consulte le <a href="https://candhis.cerema.fr/doc/01_UtilisationFR.pdf">guide CANDHIS du Cerema</a>, les <a href="https://www.ndbc.noaa.gov/faq/wavecalc.shtml">définitions de la NOAA</a>, la <a href="https://open-meteo.com/en/docs/marine-weather-api">documentation marine Open-Meteo</a> et <a href="../../comment-ca-marche/">la méthode Houlalah</a> pour distinguer observations et prévisions.</p>
@@ -147,6 +157,8 @@ GUIDE_BUOY = {
 
 GUIDE_INDEX = {
     "slug": "guide",
+    "reviewed": REVIEWED,
+    "published": FIRST_GUIDES,
     "title": "Comprendre la houle : les guides Houlalah",
     "desc": "Lire les houlographes, comprendre la houle et interpréter les différences entre modèles de prévision marine.",
     "h1": "Comprendre la houle",
@@ -157,6 +169,7 @@ GUIDE_INDEX = {
 <li><a href="lire-une-bouee/"><b>Lire une bouée houlographe</b><small>Mesures, période, direction et fraîcheur</small></a></li>
 <li><a href="comprendre-la-houle/"><b>Hauteur, période et direction</b><small>Interpréter les composantes de l'état de mer</small></a></li>
 <li><a href="modeles-meteo-surf/"><b>Les modèles de houle</b><small>Résolution, échéance et divergence</small></a></li>
+<li><a href="vent-maree-surf/"><b>Vent et marée pour le surf</b><small>Lire les conditions au bord et le port de référence</small></a></li>
 </ul>
 <h2>De la théorie aux observations</h2>
 <p>Retrouve les <a href="../bouees/">mesures des bouées</a>, les <a href="../spots/">prévisions par spot</a> et <a href="../comment-ca-marche/">la méthode Houlalah</a>.</p>
@@ -165,6 +178,8 @@ GUIDE_INDEX = {
 
 GUIDE_SWELL = {
     "slug": "guide/comprendre-la-houle",
+    "reviewed": REVIEWED,
+    "published": FIRST_GUIDES,
     "title": "Houle : hauteur, période et direction | Houlalah",
     "desc": "Comprendre la hauteur significative, la période, la direction et les composantes de houle pour interpréter une prévision surf.",
     "h1": "Hauteur, période et direction de houle",
@@ -182,8 +197,8 @@ GUIDE_SWELL = {
 <p>La mer du vent correspond aux vagues générées par le vent local ; la houle peut avoir quitté sa zone de génération. Plusieurs systèmes peuvent coexister. Les hauteurs significatives des composantes ne s'additionnent pas directement : leurs énergies s’ajoutent. Avec deux composantes spectrales de 1,2 m et 0,9 m qui couvrent ensemble tout le spectre, la hauteur totale vaut √(1,2² + 0,9²), soit 1,5 m.</p>
 <section class="guide-calc" aria-labelledby="guide-calc-title">
 <h2 id="guide-calc-title">Comparer deux états de mer</h2>
-<p>En eau profonde, quand le fond a peu d’influence sur la propagation, le flux par mètre de front de vague vaut environ 0,49 × Hs² × Te (kW/m). Hs est la hauteur significative et Te la période énergétique, calculée à partir du spectre. La période de pic (Tp) affichée par un modèle peut être différente. <a href="https://doi.org/10.3390/pr9030460">Soukissian et Karathanasi (2021), équation 3</a>.</p>
-<p id="guide-calc-range">Entre une hauteur de 0,1 à 15 m et une période de 1 à 30 s pour chaque état de mer.</p>
+<p>L’énergie moyenne par surface de mer s’exprime en J/m². Pour des vagues linéaires, elle est proportionnelle à Hs². Le flux, lui, décrit l’énergie transportée par seconde et par mètre de front de vague. En eau profonde, quand le fond influence peu la propagation, ce flux vaut environ 0,49 × Hs² × Te (kW/m), pour de l’eau de mer de masse volumique proche de 1 025 kg/m³. Hs est la hauteur significative et Te la période énergétique, calculée à partir du spectre. La période de pic (Tp) affichée par un modèle peut être différente. <a href="https://doi.org/10.3390/pr9030460">Soukissian et Karathanasi (2021), équation 3</a>.</p>
+<p id="guide-calc-range">Saisis une hauteur entre 0,1 et 15 m et une période entre 1 et 30 s pour chaque état de mer.</p>
 <div class="guide-inputs">
 <fieldset aria-describedby="guide-calc-range"><legend>État A</legend>
 <label for="gh-a">Hs (m)</label><input id="gh-a" type="number" inputmode="decimal" min="0.1" max="15" step="any" value="1.5" required>
@@ -228,13 +243,15 @@ GUIDE_SWELL = {
 </script>
 <h2>Passer de la prévision à l'observation</h2>
 <p>Compare les mêmes variables à la même heure et au même emplacement, en vérifiant la fraîcheur de la mesure. La hauteur au large ne représente pas la hauteur au bord.</p>
-<p><a href="../lire-une-bouee/">Lire une bouée houlographe</a> · <a href="../modeles-meteo-surf/">Comprendre les modèles</a></p>
+<p><a href="../lire-une-bouee/">Lire une bouée houlographe</a> · <a href="../modeles-meteo-surf/">Comprendre les modèles</a> · <a href="../vent-maree-surf/">Lire le vent et la marée au bord</a></p>
 <h2>Sources</h2><p><a href="https://www.ndbc.noaa.gov/waveobs.shtml">NOAA, houle et mer du vent</a> · <a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo, variables marines</a> · <a href="../../comment-ca-marche/">Méthode Houlalah</a>.</p>
 """,
 }
 
 GUIDE_MODELS = {
     "slug": "guide/modeles-meteo-surf",
+    "reviewed": REVIEWED,
+    "published": FIRST_GUIDES,
     "title": "Modèles de houle : comprendre les écarts | Houlalah",
     "desc": "Comprendre pourquoi les modèles de houle divergent, comment Houlalah combine les hauteurs prévues et comment les confronter aux bouées.",
     "h1": "Comprendre les modèles de houle",
@@ -243,28 +260,79 @@ GUIDE_MODELS = {
 <p class="lead">Deux modèles peuvent annoncer des hauteurs différentes au même endroit et à la même heure. Leur accord est une information utile, mais il ne constitue pas une preuve d'exactitude.</p>
 <h2>Quels modèles utilise Houlalah ?</h2>
 <p>Le moteur combine les hauteurs significatives disponibles de Météo-France MFWAM, DWD EWAM, ECMWF WAM, NOAA GFS-Wave et Ifremer MARC dans sa zone de couverture. Les quatre premiers sont accessibles via Open-Meteo. Les poids sont renormalisés selon les données disponibles ; la période, la direction et les composantes proviennent de la prévision marine de référence.</p>
+<p>Un modèle de vent simule l’atmosphère. Un modèle de vagues utilise notamment le vent comme entrée et calcule l’évolution d’un spectre de vagues. Un bon accord sur le vent n’implique pas que les modèles de vagues donneront la même hauteur.</p>
 <h2>Pourquoi les prévisions divergent-elles ?</h2>
 <p>Les modèles diffèrent notamment par leurs champs de vent, leurs grilles, leurs conditions initiales et la représentation des processus physiques. La résolution et la représentation de la côte influencent la valeur calculée près du littoral. Une maille plus fine n'est pas une garantie d'erreur plus faible.</p>
 <h2>Heure de collecte et échéance</h2>
 <p>Un modèle est recalculé par cycles. L'heure de collecte d'une réponse n'est pas nécessairement celle de l'initialisation du modèle. L'échéance est le délai séparant l'initialisation de l'heure prévue ; elle doit être distinguée de l'âge de la donnée affichée. Par exemple, pour un modèle initialisé à 06 h et récupéré à 09 h, la prévision valable à midi est à 6 h d’échéance. Elle est à 3 h de l’heure de collecte. Les statistiques Houlalah calculent leurs horizons depuis l’heure d’archivage.</p>
 <h2>Accord des modèles et erreur réelle</h2>
 <p>Des modèles proches peuvent partager un biais. Pour mesurer l'erreur, il faut comparer des prévisions archivées à des observations correspondant au même point, à la même heure et à une échéance connue. L'écart absolu moyen et le biais répondent à deux questions différentes : amplitude de l'erreur et tendance à surestimer ou sous-estimer.</p>
-<figure class="guide-figure"><svg viewBox="0 0 540 230" role="img" aria-label="Trois prévisions proches de 2 mètres, observation à 1,4 mètre"><g font-size="15" fill="#F3EFE6"><text x="20" y="26">Hauteur significative · m</text><text x="25" y="72">Modèle A</text><text x="25" y="108">Modèle B</text><text x="25" y="144">Modèle C</text><text x="25" y="180">Bouée</text></g><g fill="#5795B7"><rect x="140" y="52" width="270" height="25" rx="3"/><rect x="140" y="88" width="297" height="25" rx="3"/><rect x="140" y="124" width="284" height="25" rx="3"/></g><rect x="140" y="160" width="189" height="25" rx="3" fill="#E9C694"/><g fill="#F3EFE6" font-size="15"><text x="419" y="71">2,0</text><text x="445" y="107">2,2</text><text x="433" y="143">2,1</text><text x="337" y="179">1,4</text></g></svg><figcaption>Exemple fictif, même lieu et heure. Les modèles sont proches entre eux mais surestiment l'observation.</figcaption></figure><p>Dans cet exemple, les trois prévisions s'étendent de 2,0 à 2,2 m, soit 0,2 m de dispersion au sens de l'étendue. Leur moyenne simple vaut 2,1 m, soit une surestimation de 0,7 m. Un seul exemple ne suffit pas pour classer les modèles : il faut une série de comparaisons à échéance identique.</p><h2>La correction par les bouées</h2>
+<figure class="guide-figure"><svg viewBox="0 0 540 230" role="img" aria-label="Trois prévisions proches de 2 mètres, observation à 1,4 mètre"><g font-size="15" fill="#F3EFE6"><text x="20" y="26">Hauteur significative · m</text><text x="25" y="72">Modèle A</text><text x="25" y="108">Modèle B</text><text x="25" y="144">Modèle C</text><text x="25" y="180">Bouée</text></g><g fill="#5795B7"><rect x="140" y="52" width="270" height="25" rx="3"/><rect x="140" y="88" width="297" height="25" rx="3"/><rect x="140" y="124" width="284" height="25" rx="3"/></g><rect x="140" y="160" width="189" height="25" rx="3" fill="#E9C694"/><g fill="#F3EFE6" font-size="15"><text x="419" y="71">2,0</text><text x="445" y="107">2,2</text><text x="433" y="143">2,1</text><text x="337" y="179">1,4</text></g></svg><figcaption>Exemple fictif, même lieu et heure. Les modèles sont proches entre eux mais surestiment l'observation.</figcaption></figure><p>Dans cet exemple, les trois prévisions s'étendent de 2,0 à 2,2 m, soit 0,2 m de dispersion au sens de l'étendue. Leur moyenne simple vaut 2,1 m, soit une surestimation de 0,7 m. Un seul exemple ne suffit pas pour classer les modèles : il faut une série de comparaisons à échéance identique.</p><h2>Une comparaison traçable au large de Gascogne</h2>
+<p>Au point de la <a href="../../bouees/gascogne/">bouée Gascogne 62001</a>, l’archive ECMWF conservée le <time datetime="2026-11-30T01:00+01:00">30 novembre 2026 à 1 h</time> prévoit une hauteur significative de 2,58 m pour le <time datetime="2026-12-01T01:00+01:00">1er décembre à 1 h</time> (heure de Paris). La mesure horaire archivée vaut 3,00 m. La paire ne documente pas de période. L’écart prévision moins mesure est de −0,42 m et son amplitude de 0,42 m.</p>
+<p>Pour reproduire cette lecture, prends l’indice 24 (en partant de zéro) dans le tableau ECMWF du <a href="https://github.com/sharpeye64/meteo-surf/blob/10d2945c55f593bed0406f32d7474fa4d3917aed/runs/2026-11.jsonl#L323">passage archivé</a> et la clé <code>2026-12-01T01:00</code> dans les <a href="https://github.com/sharpeye64/meteo-surf/blob/10d2945c55f593bed0406f32d7474fa4d3917aed/obs/2026-12.json">mesures archivées</a>. Les 24 h partent de l’heure archivée, dont le cycle natif peut différer. Cette paire illustre le calcul d’un écart ponctuel au large. Une estimation de la précision demande des paires multiples comparables en lieu, variable et horizon.</p>
+<h2>La correction par les bouées</h2>
 <p>Houlalah utilise les observations de Gascogne pour ajuster ses hauteurs prévues lorsque les données le permettent. Cette correction ne démontre pas à elle seule une amélioration à tous les spots. Consulte la <a href="../../comment-ca-marche/">méthode Houlalah</a> pour le fonctionnement en vigueur et ses limites.</p>
 <p><a href="../lire-une-bouee/">Lire une bouée</a> · <a href="../comprendre-la-houle/">Comprendre les variables de houle</a></p>
-<h2>Sources</h2><p><a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo, modèles marins</a> · <a href="https://open-meteo.com/en/docs/model-updates">Cycles de mise à jour</a> · <a href="https://marc.ifremer.fr/">Ifremer MARC</a>.</p>
+<h2>Sources</h2><p><a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo, modèles marins</a> · <a href="https://open-meteo.com/en/docs/model-updates">Cycles de mise à jour</a> · <a href="https://marc.ifremer.fr/">Ifremer MARC</a> · <a href="https://www.ecmwf.int/en/about/media-centre/focus/2026/ocean-wave-forecasting">ECMWF, prévision des vagues</a>.</p>
 """,
 }
 
-ALL = [HOW, ABOUT, LEGAL, PRIVACY, GUIDE_INDEX, GUIDE_BUOY, GUIDE_SWELL, GUIDE_MODELS]
+GUIDE_SHORE = {
+    "slug": "guide/vent-maree-surf",
+    "title": "Vent et marée : lire les conditions de surf au bord",
+    "desc": "Lire le vent offshore, onshore ou de travers et les horaires de marée. Exemples à Anglet, Biarritz et Hossegor.",
+    "h1": "Comment le vent et la marée changent les vagues au bord",
+    "reviewed": REVIEWED,
+    "body": """
+<p><a href="../">Tous les guides</a></p>
+<p class="lead">Le vent se lit par rapport à la plage. La marée change la profondeur au-dessus du fond et parfois l’accès au rivage. Deux plages qui partagent la même prévision au large peuvent donc présenter des conditions différentes au bord.</p>
+<h2>Vent de terre, de mer ou de travers</h2>
+<dl class="fiche"><div><dt>Offshore</dt><dd>De la terre vers la mer</dd></div><div><dt>Onshore</dt><dd>De la mer vers la terre</dd></div><div><dt>Cross-shore</dt><dd>Au travers, avec une composante le long du rivage</dd></div></dl>
+<p>Une direction de vent indique sa provenance. Le même vent peut être de travers sur une plage et plus proche d’un vent de terre sur la suivante. Un vent de mer peut générer des vagues locales et rendre la surface plus irrégulière. Force, rafales et exposition comptent aussi.</p>
+<h2>Lire la marée avec le port de référence</h2>
+<p>Vérifie le port, la date et l’heure locale de la pleine ou de la basse mer. Le <a href="https://services.data.shom.fr/static/specifications/Notice_1000_ports_SHOM.pdf#page=10">coefficient de marée</a> renseigne sur l’importance de la marée de référence à Brest. Il ne donne ni l’heure ni la hauteur d’eau sur chaque plage. Les horaires Houlalah sont des calculs indicatifs pour les spots associés à un port de référence. Consulte les <a href="https://maree.shom.fr/">prédictions officielles du Shom</a> pour le port pertinent.</p>
+<p>Quand la profondeur change au-dessus d’un banc ou d’un récif, la zone où les vagues déferlent peut se déplacer. Pour le rôle du relief sous-marin et de la réfraction, vois les <a href="../comprendre-la-houle/">schémas de propagation de la houle</a>. La marée ne suffit pas à prévoir la forme ou la hauteur au déferlement.</p>
+<h2>Trois lectures sur la côte atlantique</h2>
+<ul>
+<li><a href="../../meteo-surf-anglet/">Anglet</a> : rapproche la direction de vent prévue de l’orientation indicative de chaque plage. La <a href="../../bouees/anglet/">bouée d’Anglet</a> décrit l’état de mer à la station.</li>
+<li><a href="../../meteo-surf-biarritz/">Biarritz</a> : lis le port affiché pour chaque plage. La <a href="https://www.biarritz.fr/cadre-de-vie-bizi-ingurunea/plages/cote-des-basques">Ville de Biarritz</a> indique que la baignade à la Côte des Basques est suspendue à marée haute faute d’accès.</li>
+<li><a href="../../meteo-surf-hossegor/">Hossegor</a> : compare les plages océaniques à la même date. Le <a href="../../bouees/gascogne/">relevé de Gascogne</a> se trouve au large, loin du point de déferlement.</li>
+</ul>
+<p>Pour comparer plusieurs plages, consulte les prévisions du <a href="../../meteo-surf-pays-basque/">Pays basque</a> ou des <a href="../../meteo-surf-landes/">Landes</a>.</p>
+<p>Le <a href="https://services.data.shom.fr/geonetwork/WS/api/records/BATHYMETRIE_MBAN_MANCHEGASC_1000_01_R.xml">modèle bathymétrique régional du Shom et de l’Ifremer</a> donne le relief du golfe de Gascogne à une résolution de 1 km. Cette échelle situe les grands reliefs sous-marins. Elle ne décrit pas les bancs de sable qui déterminent le déferlement sur une plage.</p>
+<h2>Sources et limites</h2>
+<p><a href="https://www.weather.gov/okx/marinedef">Définitions météo marines de la NOAA</a> · <a href="https://oceanexplorer.noaa.gov/ocean-fact/waves/">Formation et transformation des vagues, NOAA</a> · <a href="https://data.shom.fr/donnees/refmar/download">Réseau de mesures du niveau de la mer, Shom</a> · <a href="../../comment-ca-marche/">Méthode Houlalah</a>.</p>
+""",
+}
+
+
+ALL = [HOW, ABOUT, LEGAL, PRIVACY, GUIDE_INDEX, GUIDE_BUOY, GUIDE_SWELL, GUIDE_MODELS, GUIDE_SHORE]
 
 
 def render(site, spec):
     canonical = f"{site}/{spec['slug']}/"
-    body = f"<h1>{spec['h1']}</h1>{spec['body']}"
-    ld = [{"@context": "https://schema.org", "@type": spec.get("type", "WebPage"), "name": spec["title"], "description": spec["desc"], "url": canonical, "inLanguage": "fr",
+    is_guide = spec["slug"].startswith("guide/")
+    credit = ""
+    published = spec.get("published")
+    if reviewed := spec.get("reviewed"):
+        revision = date.fromisoformat(reviewed)
+        first = (f' · publié le <time datetime="{published}">{date.fromisoformat(published):%d/%m/%Y}</time>'
+                 if published else "")
+        credit = (f'<p class="muted">Rédaction Houlalah{first} · révision éditoriale du '
+                  f'<time datetime="{reviewed}">{revision:%d/%m/%Y}</time>.</p>')
+    body = f"<h1>{spec['h1']}</h1>{credit}{spec['body']}"
+
+    ld = [{"@context": "https://schema.org", "@type": spec.get("type", "Article" if is_guide else "WebPage"), "name": spec["title"], "description": spec["desc"], "url": canonical, "inLanguage": "fr",
            "isPartOf": {"@type": "WebSite", "name": BRAND, "url": site + "/"}},
           {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
               {"@type": "ListItem", "position": 1, "name": BRAND, "item": site + "/"},
               {"@type": "ListItem", "position": 2, "name": spec["h1"], "item": canonical}]}]
+    if reviewed:
+        ld[0].update(author={"@id": f"{site}/#org"}, dateModified=reviewed)
+    if published:
+        ld[0]["datePublished"] = published
+    if is_guide:
+        ld[0].update(headline=spec["h1"], mainEntityOfPage=canonical)
+        ld[1]["itemListElement"].insert(1, {"@type": "ListItem", "position": 2, "name": "Guides", "item": f"{site}/guide/"})
+        ld[1]["itemListElement"][-1]["position"] = 3
     return page(site, spec["title"], spec["desc"], canonical, body, ld, base="../" * (spec["slug"].count("/") + 1), extra_css=".guide-figure{margin:24px 0;background:#0B1B26;border-radius:16px;padding:16px;color:#F3EFE6}.guide-figure svg{width:100%;height:auto;display:block}.guide-figure figcaption{font-size:13px;line-height:1.55;margin-top:12px;color:#F3EFE6}.guide-calc{background:var(--card);border-radius:16px;padding:18px;margin:24px 0}.guide-calc h2{margin-top:0}.guide-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.guide-inputs fieldset{min-width:0;border:1px solid var(--edge);border-radius:12px;padding:12px}.guide-inputs label{display:block;margin:8px 0}.guide-inputs input{box-sizing:border-box;width:100%;font:inherit;font-size:max(16px,1em);padding:8px;border:1px solid #8a969b;border-radius:6px}.guide-inputs output{display:block;margin-top:10px;font-weight:800;font-size:22px;color:var(--navy)}" if spec["slug"].startswith("guide/") else "")
