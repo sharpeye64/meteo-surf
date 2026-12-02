@@ -4,6 +4,9 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point SEO/GEO
 
+- **Acquisition web en revue** — [Audit et benchmark](acquisition-growth.md) et [plan sur 90 jours](backlog-growth-houlalah.md) dans `codex/acquisition-growth`. Les trois destinations sont accessibles en production au 2 décembre. Les premiers tests proposés passent par les écoles et clubs avec les pages existantes. [Étude widget sans développement](widget-houlalah-opportunite.md).
+- **Exécution du mois 1** — [Kit de la PR #36](kit-acquisition-30-jours.md), à valider avant tout contact ou diffusion. Registres remplis et retours dans un espace privé.
+
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.
 - **PR #33** — [Destinations pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md), sans extension à d’autres communes.
 - **PR #32 fusionnée** — [Gabarit commun](strategie-seo-spots.md) sur les 214 fiches et repères sourcés sur dix spots. [Suivi Search Console à J+7, J+14 et J+28](suivi-seo-spots-j7-j14-j28.md).
