@@ -4,7 +4,7 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point performance web
 
-- [Diagnostic mobile et prototype isolé](audit-performance-web.md) sur `codex/performance-web`. La proposition réutilise l’index de la PR #21 et mesure une recherche disponible dès le catalogue. En attente de validation avant intégration.
+- La PR #39 poursuit le [diagnostic mobile](audit-performance-web.md) avec [l’intégration de l’index, la recherche anticipée et le cache](performance-web/integration.md) sur `codex/performance-web`. Recette physique et vérification conjointe avec Atlantic Signature et la PR #35 avant fusion.
 
 ## Point SEO/GEO
 

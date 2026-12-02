@@ -1,0 +1,412 @@
+{
+  "engine": "159.0.8154.6",
+  "fixture": "13e4e511ea492133e629baef0b7c7d9bfa01451e5dcc746a68273cb754b77cd7",
+  "generation": "2026-12-02T12:05+01:00",
+  "network": {
+    "latencyMs": 150,
+    "downloadKbps": 1600,
+    "uploadKbps": 750,
+    "cpu": 4
+  },
+  "runs": [
+    {
+      "mode": "after",
+      "run": 1,
+      "cache": "cold",
+      "searchMs": 1766,
+      "previewMs": 3754,
+      "detailMs": 14534,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "parallel",
+      "run": 1,
+      "cache": "cold",
+      "searchMs": 1753,
+      "previewMs": 6546,
+      "detailMs": 13585,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 1,
+      "cache": "cold",
+      "searchMs": 7339,
+      "previewMs": 7745,
+      "detailMs": 10356,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "parallel",
+      "run": 2,
+      "cache": "cold",
+      "searchMs": 1757,
+      "previewMs": 6655,
+      "detailMs": 13680,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 2,
+      "cache": "cold",
+      "searchMs": 7583,
+      "previewMs": 7969,
+      "detailMs": 9731,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 2,
+      "cache": "cold",
+      "searchMs": 1639,
+      "previewMs": 3284,
+      "detailMs": 15964,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 3,
+      "cache": "cold",
+      "searchMs": 6575,
+      "previewMs": 6813,
+      "detailMs": 9618,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 3,
+      "cache": "cold",
+      "searchMs": 1639,
+      "previewMs": 3579,
+      "detailMs": 17118,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "parallel",
+      "run": 3,
+      "cache": "cold",
+      "searchMs": 1636,
+      "previewMs": 5611,
+      "detailMs": 12062,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 4,
+      "cache": "cold",
+      "searchMs": 1674,
+      "previewMs": 3485,
+      "detailMs": 15067,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "parallel",
+      "run": 4,
+      "cache": "cold",
+      "searchMs": 1636,
+      "previewMs": 6738,
+      "detailMs": 13188,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 4,
+      "cache": "cold",
+      "searchMs": 7092,
+      "previewMs": 7399,
+      "detailMs": 9783,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "parallel",
+      "run": 5,
+      "cache": "cold",
+      "searchMs": 1747,
+      "previewMs": 6174,
+      "detailMs": 12707,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 5,
+      "cache": "cold",
+      "searchMs": 7485,
+      "previewMs": 7825,
+      "detailMs": 10621,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 5,
+      "cache": "cold",
+      "searchMs": 1855,
+      "previewMs": 4443,
+      "detailMs": 14267,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 1,
+      "cache": "warm",
+      "searchMs": 4139,
+      "previewMs": 5068,
+      "detailMs": 6821,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 1,
+      "cache": "warm",
+      "searchMs": 3492,
+      "previewMs": 5005,
+      "detailMs": 7113,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 2,
+      "cache": "warm",
+      "searchMs": 4043,
+      "previewMs": 4881,
+      "detailMs": 6801,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 2,
+      "cache": "warm",
+      "searchMs": 3001,
+      "previewMs": 3931,
+      "detailMs": 5061,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "before",
+      "run": 3,
+      "cache": "warm",
+      "searchMs": 2366,
+      "previewMs": 2681,
+      "detailMs": 4477,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    },
+    {
+      "mode": "after",
+      "run": 3,
+      "cache": "warm",
+      "searchMs": 1949,
+      "previewMs": 2395,
+      "detailMs": 3403,
+      "rows": [
+        "1,8L'OcéanAnglet · Pays Basque",
+        "1,8La BarreAnglet · Pays Basque",
+        "1,8La MadragueAnglet · Pays Basque",
+        "1,8Le ClubAnglet · Pays Basque",
+        "1,8Le VVFAnglet · Pays Basque",
+        "1,8Les CavaliersAnglet · Pays Basque",
+        "1,8Les CorsairesAnglet · Pays Basque",
+        "1,8Les Sables d'OrAnglet · Pays Basque",
+        "1,8MarinellaAnglet · Pays Basque"
+      ]
+    }
+  ]
+}

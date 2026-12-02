@@ -5,6 +5,7 @@
 ## 2 décembre 2026 — Diagnostic de performance web
 
 - [Analyse du chargement mobile](audit-performance-web.md) et comparaison locale de quatre variantes. Le prototype sert de banc de mesure pour la revue.
+- [Intégration en revue](performance-web/integration.md) de la recherche sur catalogue, de l’index cartographique et d’un cache validé par édition.
 
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 

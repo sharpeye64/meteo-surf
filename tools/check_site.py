@@ -42,7 +42,7 @@ def _json(path, errors, label):
 
 def check(site_dir, max_age_h=3.0):
     """Retourne (ok, rapport). rapport = {errors, warnings, counts}."""
-    from pipeline import appdata, bouees, config, destinations, pages, zones
+    from pipeline import appdata, bouees, config, destinations, home_index, pages, zones
     from pipeline.safe import secret_values
     from pipeline.seo import paris_now, slugify
     d = Path(site_dir)
@@ -98,6 +98,15 @@ def check(site_dir, max_age_h=3.0):
             counts["openmeteo_429"] = om.get("http_429")
         for k, v in (meta.get("errors") or {}).items():
             (errors if k in GENERATION_ERRORS else warnings).append(f"robot : {k} — {str(v)[:120]}")
+
+    home = _json(d / "data" / "home-index.json", errors, "home-index.json")
+    if fc is not None and home is not None:
+        try:
+            expected = home_index.compact((d / "data" / "forecast.json").read_bytes(), catalogue)
+            if home != expected:
+                errors.append("home-index.json : divergence avec forecast.json ou le catalogue")
+        except (KeyError, TypeError, ValueError) as e:
+            errors.append(f"home-index.json : index impossible à vérifier ({str(e)[:120]})")
 
     # 2. données de l'application : index, fiches de spots et de bouées, identifiants internes, séries
     idx = _json(d / "data" / "app" / "index.json", errors, "appli index.json")
