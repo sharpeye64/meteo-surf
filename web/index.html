@@ -23,8 +23,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Houlalah"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Unbounded:wght@400;500;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --disp:Unbounded,system-ui,sans-serif;
@@ -3606,6 +3606,11 @@ html[data-da="a"] .pv-band[data-sky="night"]{background:radial-gradient(1000px 4
 #home.ho:is([data-view="spot"],[data-view="buoy"],[data-view="search"]) .ho-xp{display:none}
 @media (max-width:759px){ .ho-xp{display:none} .ho-sh-menu .ho-menu{overflow:auto;min-height:0} }
 /* ===== ATLANTIC SIGNATURE (sig.css) ===== */
+/* Archivo étendue (112 %), graisses 700 et 800, latin et latin étendu : déclarées ici pour éviter une feuille bloquante de plus */
+@font-face { font-family:'Archivo'; font-style: normal; font-weight: 700; font-stretch: 112%; font-display: swap; src: url(https://fonts.gstatic.com/s/archivo/v25/k3kPo8UDI-1M0wlSV9XA35FckqWY8Q_RtryTOxK-vA.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family:'Archivo'; font-style: normal; font-weight: 700; font-stretch: 112%; font-display: swap; src: url(https://fonts.gstatic.com/s/archivo/v25/k3kPo8UDI-1M0wlSV9XA35FckqWY8Q_RtrydOxI.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family:'Archivo'; font-style: normal; font-weight: 800; font-stretch: 112%; font-display: swap; src: url(https://fonts.gstatic.com/s/archivo/v25/k3kPo8UDI-1M0wlSV9XA35FckqWY8Q-2tryTOxK-vA.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family:'Archivo'; font-style: normal; font-weight: 800; font-stretch: 112%; font-display: swap; src: url(https://fonts.gstatic.com/s/archivo/v25/k3kPo8UDI-1M0wlSV9XA35FckqWY8Q-2trydOxI.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Atlantic Signature · « Houlalah — L'océan en clair » (validée le 2 décembre 2026).
    Couche posée au-dessus de la direction A (même structure, mêmes fonctions). Retirer html[data-sig] = site actuel.
    Règles : bleu = prévision, OR = mesure réelle uniquement ; Archivo étendue pour noms et chiffres, Manrope pour les phrases ;
@@ -3623,7 +3628,7 @@ html[data-sig] [style*="var(--disp)"],html[data-sig] .pv-v,html[data-sig] .pv-gv
 html.v2[data-da][data-sig]:not([data-theme="dark"]){
   --pv-bg:#EEF0EE; --pv-card:#FBFBF8; --pv-soft:#F1F3F2; --pv-line:rgba(10,34,51,.11);
   --pv-ink:#0A2233; --pv-ink2:#33505F; --pv-ink3:#5E717B;
-  --pv-gold:#B07A0C; --pv-gold-ink:#835A04; --pv-gold-a:#FBF3E2; --pv-gold-b:#EBD3A2; --pv-tide:#5C7DA6;
+  --pv-gold:#B07A0C; --pv-gold-ink:#835A04; --pv-gold-a:#FBF3E2; --pv-gold-b:#EBD3A2; --pv-tide:#4A6A94;
 }
 /* ---------- « Ligne de fond » : le mode sombre ---------- */
 html.v2[data-da][data-sig][data-theme="dark"]{
@@ -3723,7 +3728,7 @@ html[data-sig] .sg-leg .w:before{width:0;height:12px;border:0;border-left:1.5px 
 }
 
 /* =========================== ACCUEIL =========================== */
-html[data-sig] #home.ho{--n:#0A2233;--card:#FBFBF8;--sand:#E7E4DC;--g:#F2C66B;--gi:#835A04;--i2:#33505F;--i3:#5E717B;--ln:rgba(10,34,51,.1)}
+html[data-sig] #home.ho{--n:#0A2233;--card:#FBFBF8;--sand:#E7E4DC;--g:#F2C66B;--gi:#835A04;--i2:#33505F;--i3:#55676F;--ln:rgba(10,34,51,.1)}
 /* panneau : bandeau de marque bleu nuit, corps clair, règle de sonde */
 html[data-sig] .ho-hd{background:var(--card);color:var(--n);padding-top:0}
 html[data-sig] .ho-hd:after,html[data-sig] .ho-hd:before,html[data-sig] .ho-deco{display:none}
@@ -3807,6 +3812,24 @@ html[data-sig][data-theme="dark"] #home.ho .maplibregl-ctrl-attrib{background:rg
 html[data-sig][data-theme="dark"] #home.ho .maplibregl-ctrl-group{background:#0D2231}
 html[data-sig][data-theme="dark"] #home.ho .maplibregl-ctrl-group button span{filter:invert(1)}
 html[data-sig][data-theme="dark"] .sg-lk .o:before{background:#0A1C29;box-shadow:0 0 0 2px #E7B652}
+
+/* ---------- iPhone : lisibilité en extérieur, cibles au pouce ---------- */
+html[data-sig] .pv-hh.pv-night{opacity:1;color:var(--pv-ink3);font-weight:600}
+html[data-sig] .ho-b::before{content:"";position:absolute;inset:-9px;border-radius:50%}
+html[data-sig] .ho-m>span{position:relative}
+html[data-sig] .ho-m>span::before{content:"";position:absolute;inset:-9px -10px}
+html[data-sig] .ho-zlo .ho-b.b-live{box-shadow:0 0 0 2px #B07A0C,0 0 0 5px rgba(176,122,12,.16),0 6px 14px -6px rgba(10,34,51,.5)}
+html[data-sig][data-theme="dark"] .ho-zlo .ho-b.b-live{box-shadow:0 0 0 2px #E7B652,0 0 0 5px rgba(231,182,82,.16)}
+@media (max-width:759px){
+  html[data-sig] .ho-zlo .ho-b,html[data-sig] .ho-bw.is-under .ho-b{width:28px;height:28px}
+  html[data-sig] .ho-zlo .ho-b .pv-i,html[data-sig] .ho-bw.is-under .ho-b .pv-i{width:16px;height:16px}
+  html[data-sig] .pv-tabs button,html[data-sig] .pv-tbtn{min-height:40px}
+  html[data-sig] .pv-ib{width:44px;height:44px}
+}
+@media (prefers-reduced-motion:reduce){ html[data-sig] .pv-deco svg{animation:none} }
+html[data-sig]:not([data-theme="dark"]) .pv-hh i,html[data-sig]:not([data-theme="dark"]) .pv-hn{color:#835A04}
+html[data-sig] .pv-v small,html[data-sig] .pv-meta{color:rgba(241,244,244,.72)}
+html[data-sig] .ho-tds button small{opacity:.8}
 
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -5695,9 +5718,10 @@ function sgFrom(deg){ if(deg==null) return ''; const w=SG_DIR[sector(deg)]; retu
 const sgHm=t=>{ const m=String(t).slice(11,16); return m?(+m.slice(0,2))+' h '+m.slice(3,5):''; };
 function sgTideTxt(h){
   if(!h||h.phase==null) return '';
-  const ph=h.phase==='basse'?'Marée basse':h.phase==='haute'?'Marée haute':h.rising?'Marée montante':'Marée descendante';
-  const nx=pvNextTide(h.date,h.hour);
-  return nx?`${ph}, ${nx.type==='PM'?'pleine':'basse'} mer à ${sgHm(nx.t)}.`:ph+'.';
+  const nx=pvNextTide(h.date,h.hour), at=nx?`${nx.type==='PM'?'pleine':'basse'} mer à ${sgHm(nx.t)}`:'';
+  if(h.phase==='mi') return `Marée ${h.rising?'montante':'descendante'}${at?', '+at:''}.`;
+  const near=h.phase==='basse'?'BM':'PM';   /* près d'un extrême : on donne l'heure de cet extrême, sans répéter le mot */
+  return nx&&nx.type===near?`${at.replace(/^./,c=>c.toUpperCase())}.`:`Marée ${h.phase}.`;
 }
 /* une ou deux phrases courtes ; mêmes valeurs que le résumé */
 function sgClear(h){
@@ -5705,7 +5729,7 @@ function sgClear(h){
   if(!h||h.H==null){ el.textContent=''; return; }
   const sw=`houle de <b>${fmt(h.H)} m</b>${h.T?` et <b>${Math.round(h.T)} s</b>`:''}${sgFrom(h.D)} au large du spot`;
   const wi=h.v!=null?`, vent de <b>${Math.round(h.v)} km/h</b>${sgFrom(h.wd)}`:'';
-  el.innerHTML=`À ${h.hour} h, ${sw}${wi}. ${sgTideTxt(h)}`;
+  el.innerHTML=`${pvIsNow()?'En ce moment':`À ${h.hour} h`}, ${sw}${wi}. ${sgTideTxt(h)}`;
 }
 /* case Marée du résumé */
 function sgTideCell(){
@@ -5730,7 +5754,8 @@ function sgProfile(d,day,k){
     if(list.length<4) return '';
     const cur=pickBuoy(buoyChoices(s));
     const t0=tMs(day.date+'T06:00'+(list[0].time||'').slice(16)), toHr=ms=>A+(ms-t0)/36e5;
-    const obs=k===0&&cur?(cur.obs||[]).filter(o=>o.hs!=null).map(o=>({hr:toHr(tMs(o.t)),hs:o.hs,t:o.t})).filter(o=>o.hr>=A&&o.hr<=B):[];
+    const base=cur?(cur.obs||[]).filter(o=>o.hs!=null):[]; if(cur&&cur.L&&cur.L.hs!=null&&(!base.length||tMs(cur.L.time)>tMs(base[base.length-1].t))) base.push({t:cur.L.time,hs:cur.L.hs});   /* la dernière mesure publiée peut être plus récente que la série */
+    const obs=k===0&&cur?base.map(o=>({hr:toHr(tMs(o.t)),hs:o.hs,t:o.t})).filter(o=>o.hr>=A&&o.hr<=B):[];
     const top=pvNice(Math.max(1,...list.map(h=>h.H||0),...obs.map(o=>o.hs))*1.12);
     const Y=v=>(100-v/top*92).toFixed(2), line=(a,f)=>a.map((p,i)=>(i?'L':'M')+X(p.hour).toFixed(2)+' '+f(p)).join('');
     const sw=list.filter(h=>h.H!=null), lv=list.filter(h=>h.lvl!=null);

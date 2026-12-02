@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Atlantic Signature (branche de recette, non publiée)
+
+- Nouvelle identité validée, appliquée au site sur `atlantic-signature` (`?sig=0` pour comparer). Elle couvre les polices, la carte claire et le mode sombre « Ligne de fond », les étiquettes de prévision et les bouées cerclées d'or, la phrase en clair, la marée dans le résumé, le profil du jour et un kit Instagram. [Bilan](atlantic-signature-bilan.md).
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.

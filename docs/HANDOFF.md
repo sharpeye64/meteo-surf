@@ -2,6 +2,11 @@
 
 _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / appli), par Claude Code._
 
+## Identité Atlantic Signature (2 décembre)
+
+- Branche `atlantic-signature`, non poussée, en attente de la recette du porteur et de la revue de René. [Bilan, tests et limites](atlantic-signature-bilan.md).
+- À fusionner après la PR #39 (performances, Codex), puis refaire le banc.
+
 ## Point SEO/GEO
 
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.

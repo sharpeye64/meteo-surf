@@ -1,4 +1,50 @@
-# Design system : Premium Ocean
+# Design system : Atlantic Signature
+
+**Validée le 2 décembre 2026** par le porteur et René (« Houlalah — L'océan en clair »). Elle est implémentée pour recette sur la branche `atlantic-signature`, pas encore en ligne. Voir [le bilan](atlantic-signature-bilan.md). Elle remplacera Premium Ocean, décrite plus bas, après recette.
+
+## Règles
+
+- **Bleu = prévision, or = mesure réelle.** Une prévision est une étiquette rectangulaire sur pied. Une mesure est une capsule cerclée d'or avec le pictogramme de bouée. On distingue les deux à la forme, pas seulement à la couleur.
+- Une mesure se dit toujours « à la bouée » ou « au large », avec sa distance, sa source et son heure.
+- **Aucune note, aucun verdict, aucun conseil de session.** La phrase « en clair » répète les chiffres affichés, rien de plus.
+- Logo inchangé (sable #E9C694). Sur fond clair, il est posé sur une pastille bleu nuit.
+- La beauté ne passe jamais devant la lisibilité. Sur iPhone : contraste ≥ 4,5:1 pour le texte, boutons de 40 à 44 px.
+
+## Jetons
+
+| Rôle | Clair | « Ligne de fond » (sombre) |
+|---|---|---|
+| Fond de page | `#EEF0EE` | `#061520` + quadrillage |
+| Panneaux | `#FBFBF8` | `#0B1F2C` (fiche), `#0D2231` (accueil) |
+| Texte / secondaire / discret | `#0A2233` / `#33505F` / `#5E717B` | `#EAF1F3` / `#AFC3CB` / `#8AA3AE` |
+| Bleu nuit (bandeaux, en-tête de fiche) | `#0A2233` | `#04111A` |
+| Bleu sonde (liens, prévision, traits) | `#24607E` | `#7FB6D0` |
+| **Or des mesures** | `#B07A0C` (texte `#835A04`) | `#E7B652` (texte `#EFC46A`), `#F2C66B` sur nuit |
+| Marée | `#4A6A94` | `#93AEDB` |
+| Carte : terres / mer | galet `#E7E4DC` / `#8DB3C6` | `#12232D` / `#071722` |
+
+Couleurs de valeurs de la grille et des étiquettes : rampe `PV_PAL.a` (inchangée, la couleur suit la valeur, jamais un avis).
+
+## Typographie
+
+- **Archivo** étendue (112 %), graisses 700 et 800 : noms de spots, chiffres, titres. Variable CSS `--disp`.
+- **Manrope** 400 à 800 : phrases, étiquettes, interface.
+- Archivo est déclarée dans la page (deux fichiers de 36 ko), sans feuille de style externe en plus.
+
+## Signature graphique
+
+- **Règle de sonde** : bord gradué en haut des panneaux (un petit trait tous les 10 px, un grand tous les 50 px).
+- **Carte marine** : quadrillage d'un degré et côte répétée vers le large (motif, pas une bathymétrie), coupés au-delà du zoom 9,5.
+- **Profil du jour** : prévision, mesure et marée sur trois bandes séparées qui partagent l'axe des heures, chacune avec son unité et sa source.
+- Transparence réservée aux commandes posées sur la carte ; pas d'animation nouvelle.
+
+## Où c'est dans le code
+
+Dans `web/index.html`, les blocs marqués `ATLANTIC SIGNATURE` (CSS et JS) s'activent avec `html[data-sig]`. Ajouter `?sig=0` à l'adresse affiche Premium Ocean pour comparer. Kit Instagram : `design/instagram/`.
+
+---
+
+# (Précédente) Design system : Premium Ocean
 
 **Retenue le 26/11/2026** comme direction de référence de tout Houlalah : site, pages SEO et, à terme, l'application. **On ne change plus la direction générale.** On ne fait que des finitions, et seulement à la demande du porteur.
 
