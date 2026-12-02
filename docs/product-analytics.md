@@ -1,14 +1,25 @@
 # Mesure d'usage et écoute des utilisateurs (site web)
 
-_Branche `claude/product-analytics`, 02/12/2026, Claude Code. **Rien n'est en production** : ce document propose, la revue de René et le porteur décident._
+_Branche `claude/product-analytics`, PR #35. Première version le 02/12/2026 (Claude Code), mise à jour après la revue de René. **Rien n'est en production.**_
 
 ## En bref
 
 1. **Outil en place : GoatCounter**, sans cookie, gratuit, sur toutes les pages. Il compte **des pages vues et rien d'autre**. Aucun événement n'est mesuré : carte, recherche, favoris, comparateurs, erreurs.
-2. **Un défaut de comptage** : une visite de l'application sur `/?spot=x` est rangée sous `/spots/x/`, avec la page Google du même spot. Les deux parcours sont donc mélangés.
-3. **Rétention, J+1, J+7, J+30 et North Star** : impossibles avec l'outillage actuel, car GoatCounter ne reconnaît pas un visiteur d'un jour à l'autre. C'est **faisable sans identifiant**, avec un simple repère de dates gardé sur l'appareil. Il faut alors vérifier que l'exemption de consentement de la CNIL s'applique. **Décision à prendre, voir § 4.**
-4. **Aucun nouvel outil ni abonnement.** Tout tient dans GoatCounter (événements) et dans une revue hebdomadaire de 15 minutes.
-5. **Écoute des utilisateurs** : une page `/avis/` liée discrètement depuis le pied de page, plus 8 entretiens courts. Pas de pop-up.
+2. **Défaut de comptage** : une visite de l'application sur `/?spot=x` est rangée sous `/spots/x/`, avec la page Google du même spot.
+3. **Rétention et North Star** : impossibles avec l'outillage actuel. Le « repère local » proposé (niveau B) **n'est pas validé**. Toute lecture ou écriture sur l'appareil relève de l'article 82, et l'exemption de consentement reste à **démontrer** : l'absence d'identifiant ne suffit pas. Sans cette preuve, pas de niveau B sans consentement.
+4. **Lots validés par René, à coder après accord du porteur** : correction du comptage (A1), événements anonymes (A), option « Ne plus être compté » avec la page Confidentialité (prioritaire), puis page d'avis.
+5. **Aucun nouvel outil ni abonnement.**
+
+## Revue de René (PR #35) — décisions
+
+| # | Choix | Verdict | Conditions |
+|---|---|---|---|
+| 1 | Corriger A1 | **Oui** | SEO inchangé. Solution testée en navigateur, sans double comptage initial ni perte du site d'origine. Paramètres filtrés (§ 2) |
+| 2 | Événements A | **Oui, sous conditions** | Nombre de valeurs possibles limité. Aucune saisie, coordonnée, identifiant ni texte libre. Métriques nommées selon ce qu'elles mesurent vraiment (§ 2) |
+| 3 | Repère local `hlStats` (B) | **Non validé** | Exemption à démontrer point par point (§ 4) avant toute revue séparée. Sinon, consentement |
+| 4 | « Ne plus être compté » et page Confidentialité | **Oui, prioritaire** | Option persistante, vérifiée dans le réseau. Ne pas revendiquer une conformité non démontrée. Tests fonctionnels |
+| 5 | Page `/avis/` | **Oui, plus tard** | Après confirmation que `contact@houlalah.fr` reçoit les messages. Information sur le traitement et la conservation des messages |
+| 6 | Mesure sur `/spots/x/` | **Oui, avec Codex** | Changement minimal du gabarit. Canonique et rendu inchangés. Même opposition. Tests de double comptage et de page sans JavaScript |
 
 ---
 
@@ -18,149 +29,152 @@ _Branche `claude/product-analytics`, 02/12/2026, Claude Code. **Rien n'est en pr
 
 | Outil | Où | Ce qu'il fait | Coût |
 |---|---|---|---|
-| **GoatCounter** (`houlalah.goatcounter.com`) | `web/index.html` l. 19 ; gabarit `seo.page` (`pipeline/seo.py` l. 200), donc les pages spots, bouées, régions, destinations, guides et pages de contenu | Pages vues | 0 €, si l'usage reste **non commercial** (condition de l'hébergeur ; un usage commercial demanderait un abonnement payant) |
-| **Search Console** | hors code | Impressions, clics et requêtes Google | 0 €. **Chantier de Codex** (SEO/GEO, protocoles J+7, J+14, J+28), auquel ce document ne touche pas |
+| **GoatCounter** (`houlalah.goatcounter.com`) | `web/index.html` l. 19 ; gabarit `seo.page` (`pipeline/seo.py` l. 200), donc les pages spots, bouées, régions, destinations, guides et pages de contenu | Pages vues | 0 €, si l'usage reste **non commercial** (condition de l'hébergeur) |
+| **Search Console** | hors code | Impressions, clics et requêtes Google | 0 €. **Chantier de Codex**, auquel ce document ne touche pas |
 | Journaux GitHub Pages | hébergeur | Adresses IP techniques, inaccessibles pour nous | — |
 
-Aucun autre outil (Google Analytics, pixel publicitaire, enregistrement de sessions…). Le nouveau test `tests/test_mesure_audience.py` le vérifie sur l'application et sur les pages de contenu.
+### Données collectées par GoatCounter
 
-### Données réellement collectées par GoatCounter
-
-Le script (`gc.zgo.at/count.js`, 9,2 Ko, chargé en `async`) envoie, à chaque page vue : le chemin, le titre, le site d'origine (`referrer`, ou `utm_source` / `ref` dans l'adresse), la taille d'écran et le navigateur. Le pays et la région sont déduits de l'adresse IP, qui n'est pas conservée. Il n'écrit **aucun cookie** et n'utilise pas le stockage local, sauf la clé `skipgc`, qui sert à se désinscrire. Les « visiteurs uniques » reposent sur une empreinte temporaire de quelques heures : **pas de suivi d'un jour à l'autre**. Il ne compte pas `localhost` : les tests et les aperçus ne faussent pas les chiffres.
+Le script (`gc.zgo.at/count.js`, 9,2 Ko, chargé en `async`) envoie, à chaque page vue : le chemin, le titre, le site d'origine (`referrer`, ou `ref` / `utm_source` dans l'adresse), la taille d'écran et le navigateur. Le pays et la région sont déduits de l'IP, qui n'est pas conservée selon [sa politique](https://www.goatcounter.com/help/privacy). Pas de cookie. Le stockage local ne sert qu'à la clé de désinscription `skipgc`. Les visiteurs sont comptés **par session** ([aide « sessions »](https://www.goatcounter.com/help/sessions)) : il n'y a pas de suivi d'un jour à l'autre. `localhost` n'est pas compté.
 
 ### Événements disponibles
 
 | Mesuré aujourd'hui | Comment |
 |---|---|
-| Ouverture de chaque page (accueil, spots, bouées, régions, guides, contenu) | Comptage automatique |
+| Ouverture de chaque page | Comptage automatique |
 | Changement de spot dans l'application | `goatcounter.count({path:'/?spot=<slug>'})` dans `render()` (`web/index.html` ~l. 5486), sauf au premier affichage |
 
-**Rien d'autre** : recherche, favoris, carte, bouées choisies dans l'application, comparateurs, jour ou heure choisis, modèles, erreurs de données, mode de secours Open-Meteo (`load()` → `state.mode='live'`).
+Rien d'autre : recherche, favoris, carte, bouées choisies dans l'application, comparateurs, modèles, erreurs de données, mode de secours Open-Meteo (`load()` → `state.mode='live'`).
 
 ### Anomalies constatées
 
-- **A1 — Deux parcours sous le même chemin.** Le petit script de la ligne 9 de `web/index.html` remplace la balise canonique par `https://houlalah.fr/spots/<slug>/` **avant** le chargement de GoatCounter. Or GoatCounter prend la canonique comme chemin (fonction `get_path`). Une arrivée sur `/?spot=lacanau-ocean` est donc comptée comme `/spots/lacanau-ocean/`, la page Google statique. En revanche, un changement de spot dans l'application est compté `/?spot=…`. Résultat : on ne peut pas savoir combien de gens utilisent l'application et combien restent sur la page Google. _Même risque à vérifier dans le navigateur : une arrivée sur `/` qui ouvre directement un favori peut être comptée sous `/spots/x/`, selon le moment où le script se charge._
-- **A2 — La page Confidentialité** cite le stockage local des favoris, du choix « Large / Côte » et de l'écran d'accueil. Elle ne cite pas les clés plus récentes (`radarViews`, `pvTheme`, `pvDA`…). C'est mineur, et sans lien avec la mesure, mais c'est à corriger lors de la prochaine mise à jour de cette page.
-- **A3 — `contact@houlalah.fr`** est encore noté « adresse à créer » dans `CLAUDE.md`. Toute collecte d'avis par e-mail en dépend (§ 5).
+- **A1 — Deux parcours sous le même chemin.** Le script de la ligne 9 de `web/index.html` pose la canonique `https://houlalah.fr/spots/<slug>/` **avant** GoatCounter, qui prend la canonique comme chemin par défaut ([aide JS](https://www.goatcounter.com/help/js), fonction `get_path` de `count.js`). Une arrivée sur `/?spot=x` est donc comptée `/spots/x/`. Un changement de spot dans l'application, lui, est compté `/?spot=x`. _À vérifier dans le navigateur : une arrivée sur `/` qui ouvre directement un favori peut aussi être comptée `/spots/x/`, selon le moment où le script se charge._
+- **A2 — Page Confidentialité incomplète.** Elle ne cite pas toutes les clés de stockage local (`radarViews`, `pvTheme`, `pvDA`…) et ne propose pas de moyen de s'opposer au comptage.
+- **A3 — `contact@houlalah.fr`** est encore noté « adresse à créer ».
 
 ### Parcours mesurables aujourd'hui
 
-- **Pages d'entrée et sources** : oui (pages vues et sites d'origine).
+- **Pages d'entrée et sources** : oui.
 - **Spots consultés** : oui en partie, mais mélangés à cause d'A1.
-- **Régions consultées** : par les pages régions. Par l'application, seulement en regroupant les spots hors ligne.
-- **Bouées** : seulement les pages `/bouees/x/`, pas le choix fait dans l'application.
-- **Guide → prévision** : non (GoatCounter ne garde pas les sites d'origine internes de façon exploitable).
-- **Rétention** : **non**.
+- **Régions** : par les pages régions seulement.
+- **Bouées** : par les pages `/bouees/x/` seulement.
+- **Guide → prévision** : non.
+- **Rétention** : non.
 
-### RGPD et recommandations de la CNIL
+### RGPD et CNIL : état des lieux, pas certificat
 
-- **Aujourd'hui** : rien n'est lu ni écrit sur l'appareil pour la mesure, il n'y a ni cookie ni identifiant, et l'IP n'est pas conservée. Le visiteur est informé (page Confidentialité). Pas de consentement nécessaire : c'est conforme. Le test ajouté garantit que la page Confidentialité continue de nommer GoatCounter et l'absence de cookie.
-- À compléter : la page devrait indiquer **comment s'opposer** au comptage. GoatCounter le permet avec `skipgc` (une clé posée sur l'appareil). Il faudrait un lien « Ne plus être compté » sur la page Confidentialité.
-- GoatCounter est hébergé par un tiers (sous-traitant). C'est à mentionner dans la page s'il ne l'est pas déjà, avec un lien vers sa politique.
+Aujourd'hui, le site ne lit ni n'écrit rien sur l'appareil pour la mesure (hors `skipgc`, posée seulement par un visiteur qui se désinscrit). Il n'y a ni cookie ni identifiant, et le visiteur est informé par la page Confidentialité. **La conformité n'est pas démontrée formellement pour autant.** Il manque une option d'opposition, une description complète des destinataires, des durées et des usages du stockage local, et la vérification de l'engagement contractuel de GoatCounter (sous-traitance, transferts éventuels). Voir le lot 1.
 
 ### Performances
 
-Un script de 9,2 Ko, chargé sans bloquer l'affichage, et une petite requête par page vue. L'impact est négligeable devant l'océan WebGL et MapLibre. Le plan ci-dessous garde ce budget : **aucun nouveau script**, des événements dédoublonnés et au plus une dizaine par chargement de page.
+Un script de 9,2 Ko chargé en `async` et une petite requête par page vue : c'est négligeable devant l'océan WebGL et MapLibre. Les lots proposés n'ajoutent **aucun script** et seulement quelques requêtes dédoublonnées par chargement.
 
 ---
 
 ## 2. Plan de mesure
 
-### Trois niveaux, du plus simple au plus sensible
+### Niveaux
 
-| Niveau | Ce qu'il ajoute | Données sur l'appareil | Consentement |
+| Niveau | Contenu | Stockage sur l'appareil | Statut |
 |---|---|---|---|
-| **A — Corriger et compter des événements** | Correction d'A1 et événements anonymes (liste plus bas) | Aucune | Non (simple information) |
-| **B — Repère local de dates** | Rétention J+1, J+7, J+30 et North Star | Date de 1re visite et jours d'activité de la semaine, **sans identifiant**, jamais envoyés tels quels | Non, **si** les conditions de l'exemption CNIL sont toutes réunies (§ 4) ; sinon oui |
-| **C — Identifiant persistant ou compte** | Personnes réelles, plusieurs appareils | Identifiant | **Oui**. **Non recommandé** |
+| **A** | Correction d'A1 et événements anonymes | Aucun (hors `skipgc` en cas d'opposition) | **Validé sous conditions** |
+| **B** | Repère local de dates (rétention, North Star) | Oui | **Non validé** : exemption à démontrer, sinon consentement |
+| **C** | Identifiant persistant ou compte | Identifiant | Écarté |
 
-### Indicateurs : ce qui est mesurable, et à quel niveau
+### Correction d'A1 : conditions
 
-| Indicateur | Niveau | Source et calcul | Limite |
+- Chemin donné explicitement à GoatCounter (réglage `path`), ou comptage automatique désactivé (`no_onload`) puis un seul comptage manuel. La solution est choisie **après test en navigateur** : un seul comptage au chargement, et le site d'origine conservé.
+- **Liste blanche** des paramètres : seul `spot` est gardé, et seulement s'il correspond à un slug connu (`^[a-z0-9-]{2,60}$`). Tous les autres paramètres sont retirés du chemin, en particulier `utm_*`, `da`, et tout identifiant éventuel. La source de campagne reste lue par GoatCounter comme site d'origine, sans entrer dans le chemin.
+- La canonique (SEO) n'est pas modifiée.
+
+### Événements A : règles
+
+- **Nombre de valeurs possibles limité** : uniquement des noms fixes ou des slugs de spots et bouées connus. Jamais de texte saisi, de coordonnées, d'identifiant ou de contenu libre.
+- Fonction `track(path)` : elle ne fait rien si GoatCounter est absent, bloqué ou désactivé par l'opposition, et ne compte chaque chemin **qu'une fois par chargement de page**.
+- Conséquence sur le sens des chiffres : un événement veut dire **« au moins une utilisation pendant ce chargement de page »**. Ce n'est ni un nombre de clics ni une séquence de navigation. GoatCounter regroupe en plus par session. Les métriques sont donc nommées « sessions ayant utilisé X ».
+- **Pas de division entre unités différentes.** On compare toujours la colonne « visiteurs » (sessions) de GoatCounter pour un événement à la même colonne pour le site. On ne divise jamais un nombre d'événements par un nombre de visites.
+
+### Indicateurs
+
+| Indicateur | Niveau | Mesure | Ce que le chiffre veut dire |
 |---|---|---|---|
-| Visiteurs et visites | Existant | Visiteurs uniques GoatCounter par jour | Uniques sur quelques heures seulement |
-| « Utilisateurs actifs » (ayant vu une prévision) | A | Événement `ev/prevision` (1 par chargement) | Compte des visites, pas des personnes |
-| Nouveaux / récurrents | **B** | `ev/visiteur/nouveau` et `ev/visiteur/retour` | Par navigateur : un même surfeur sur téléphone et ordinateur compte deux fois |
-| Rétention J+1, J+7, J+30 | **B** | voir plus bas | Idem, et effacée si le visiteur vide son navigateur |
-| Sources d'acquisition | Existant | Sites d'origine, `utm_source` | Le travail SEO lui-même reste dans Search Console (Codex) |
-| Pages d'entrée | Existant, **après correction d'A1** | Première page vue | — |
-| Spots consultés | A | `/?spot=x` (application) et `/spots/x/` (page Google), enfin distincts | — |
-| Régions consultées | A | Pages régions et regroupement des spots par région hors ligne (aucun envoi en plus) | — |
-| Bouées consultées | A | Pages `/bouees/x/` et `ev/bouee/<slug>` quand on change de bouée dans l'application | — |
-| Interactions avec la carte | A | `ev/carte/ouverte`, `ev/carte/donnee/<houle\|periode\|vent>`, `ev/carte/jour` | Une fois par chargement, pas chaque glissement |
-| Recherche de spots | A | `ev/recherche/choix` ou `ev/recherche/vide` | **Jamais le texte tapé** |
-| Favoris | A | `ev/favori/ajout`, `ev/favori/retrait` | — |
-| Comparateurs | A | `ev/comparer/ouvert`, `ev/modeles/ouvert` | — |
-| Guides ↔ prévisions | A | `ev/nav/guide-prevision` si l'application s'ouvre depuis `/guide/…` (lecture de `document.referrer`, rien de stocké) ; liens des prévisions vers les guides : page vue du guide | — |
-| Erreurs et données indisponibles | A | `ev/erreur/serveur` (bascule en direct Open-Meteo), `ev/erreur/direct` (échec complet), `ev/erreur/carte` (MapLibre non chargé), `ev/donnees/anciennes` (prévision de plus de 3 h au chargement) | — |
+| Visiteurs | Existant | Visiteurs GoatCounter | Sessions, pas des personnes |
+| Sessions avec prévision | A | `ev/prevision` | Sessions où une prévision a été affichée dans l'application |
+| Nouveaux / récurrents | B (non validé) | — | Non mesurable pour l'instant |
+| Rétention J+1, J+7, J+30 | B (non validé) | — | Non mesurable pour l'instant |
+| Sources, pages d'entrée | Existant, puis fiables après A1 | Sites d'origine, pages | — |
+| Spots consultés | A | `/?spot=x` (application) et `/spots/x/` (page Google), distincts | Pour `/spots/x/` sans le lot 6 : page vue, pas « prévision consultée » au sens de l'application |
+| Régions | A | Pages régions et regroupement des spots hors ligne | — |
+| Bouées | A | Pages `/bouees/x/` et `ev/bouee/<slug>` | Sessions ayant choisi cette bouée dans l'application |
+| Carte | A | `ev/carte/ouverte`, `ev/carte/donnee/<houle\|periode\|vent>`, `ev/carte/jour` | Sessions ayant ouvert la carte ou changé la donnée ou le jour |
+| Recherche | A | `ev/recherche/choix`, `ev/recherche/vide` | Sessions ayant choisi un résultat, ou n'ayant rien trouvé. **Jamais le texte tapé** |
+| Favoris | A | `ev/favori/ajout`, `ev/favori/retrait` | Sessions ayant ajouté ou retiré un favori |
+| Comparateurs | A | `ev/comparer/ouvert`, `ev/modeles/ouvert` | Sessions ayant ouvert « Comparer » ou « Modèles » |
+| Guides → prévisions | A | `ev/nav/guide-prevision` (application ouverte avec un `document.referrer` en `/guide/…`, rien de stocké) | Sessions passées d'un guide à la prévision |
+| Erreurs | A | `ev/erreur/serveur`, `ev/erreur/direct`, `ev/erreur/carte`, `ev/donnees/anciennes` (prévision de plus de 3 h) | Sessions ayant subi ce problème |
 
-**Ne jamais collecter** : le texte des recherches, la position du visiteur, ses coordonnées sur la carte, un identifiant, l'IP, l'enregistrement de sessions, les cartes de chaleur.
+**Ne jamais collecter** : le texte des recherches, la position, les coordonnées sur la carte, un identifiant, l'IP, un enregistrement de session, une carte de chaleur.
 
-### Dictionnaire des événements (niveau A)
+### Où déclencher les événements A
 
-Format GoatCounter : `goatcounter.count({path:'ev/…', title:'…', event:true})`. Une seule petite fonction `track(path)`, qui ne fait rien si GoatCounter est absent ou bloqué et qui ne compte chaque chemin qu'une fois par chargement de page. Elle s'appellerait aux endroits déjà existants :
-
-| Événement | Où le déclencher |
+| Événement | Point d'accroche existant |
 |---|---|
-| `ev/prevision` | `render()`, quand `!BOOT_HOME` (premier rendu compris) |
-| `ev/carte/ouverte`, `…/donnee/x`, `…/jour` | `homeOpen()`, choix de donnée et de jour de l'accueil |
-| `ev/recherche/choix`, `ev/recherche/vide` | `homeSearch()` et recherche de la page de prévisions |
-| `ev/favori/ajout` / `retrait` | les trois gestionnaires `favBtn` et `hoFv` (l. ~5615, 5681, 6106) |
+| `ev/prevision` | `render()`, quand `!BOOT_HOME` |
+| `ev/carte/…` | `homeOpen()`, choix de donnée et de jour de l'accueil |
+| `ev/recherche/…` | `homeSearch()` et recherche de la page de prévisions |
+| `ev/favori/…` | gestionnaires `favBtn` et `hoFv` (l. ~5615, 5681, 6106) |
 | `ev/bouee/<slug>` | changement de bouée dans « La bouée » |
 | `ev/comparer/ouvert`, `ev/modeles/ouvert` | ouverture de « Comparer » (`pvCmpHtml`) et de « Modèles » |
 | `ev/erreur/…`, `ev/donnees/anciennes` | `load()`, `homeLoadLib()`, lecture de `meta` |
 
-Correction d'A1 : ajouter `data-goatcounter-settings='{"path": …}'`, ou désactiver le comptage automatique (`no_onload`) sur `web/index.html` et compter soi-même `location.pathname + location.search`. Ainsi, `/?spot=x` reste `/?spot=x`. **La balise canonique, qui relève du SEO, n'est pas modifiée.**
+### Niveau B : en attente, et méthode corrigée
 
-### Rétention sans identifiant (niveau B)
+**Il n'est pas implémenté.** S'il est réexaminé un jour, avec une exemption démontrée ou avec consentement, il faudra corriger la méthode de la première version :
 
-Sur l'appareil, sous une seule clé locale `hlStats` : la date de la première prévision vue et les jours de la semaine en cours où une prévision a été vue (dates au jour, heure de Paris). Rien d'autre. À chaque prévision vue, le navigateur compare ces dates et envoie **au plus un** des événements suivants, une seule fois chacun :
+- **Une vraie rétention par cohorte** suit la même population. Chaque événement porterait donc la semaine de la première visite : `ev/nouveau/c2026-W49` et `ev/retour-j7-13/c2026-W49`. Rétention de la cohorte W49 = retours de la cohorte W49 / nouveaux de la cohorte W49. La première version divisait les retours d'une semaine par les nouveaux de la semaine précédente : ce n'est pas la même population.
+- **Les fenêtres sont nommées par ce qu'elles mesurent** : « retour entre J+7 et J+13 », et non « J+7 ».
+- **La North Star devient « navigateurs actifs au moins 2 jours dans la semaine »**, une approximation et non un compte exact de surfeurs. La navigation privée, l'effacement du navigateur, les bloqueurs, les refus et les appareils multiples créent des biais **qui peuvent varier dans le temps**.
+- Tests à prévoir : fuseau horaire, vendredi et dimanche, changement d'année et de semaine ISO, rechargement, opposition.
 
-- `ev/visiteur/nouveau` : première prévision vue (jour 0) ;
-- `ev/retour/j1` : prévision vue le lendemain du jour 0 ;
-- `ev/retour/j7` : prévision vue entre le 7e et le 13e jour ;
-- `ev/retour/j30` : prévision vue entre le 30e et le 59e jour ;
-- `ev/nsm/2-jours` : deuxième jour distinct avec une prévision vue dans la semaine (lundi-dimanche), une fois par semaine.
+### North Star : position actuelle
 
-Calcul : **rétention J+7 = retours J+7 de la semaine S / nouveaux de la semaine S − 1.** Ce ratio approximatif suffit pour suivre une tendance. Le repère est effacé au bout de 13 mois et n'est jamais prolongé.
-
-### North Star Metric
-
-**Proposée** : utilisateurs distincts consultant une prévision au moins deux jours différents dans la semaine.
-
-- **Personnes distinctes** : pas mesurable sans compte (niveau C), ce qui est écarté.
-- **Navigateurs distincts** : **mesurable au niveau B**, et exactement, car l'événement `ev/nsm/2-jours` est envoyé une seule fois par navigateur et par semaine. GoatCounter compte alors directement le nombre de navigateurs.
-- Biais connus : on sous-compte les visiteurs en navigation privée ou qui vident leur navigateur, et on sur-compte ceux qui utilisent plusieurs appareils. Le biais est stable dans le temps, la tendance reste donc lisible.
-
-**Recommandation** : garder la North Star, en la définissant comme « **navigateurs ayant consulté une prévision au moins 2 jours distincts dans la semaine** (heure de Paris, lundi-dimanche) ». La prévision compte dans l'application. Sur les pages `/spots/x/`, elle compterait aussi, mais cela suppose un petit script dans le gabarit SEO partagé avec Codex, **à coordonner**.
-
-**Alternative sans niveau B** : « visites avec prévision par semaine » (somme de `ev/prevision`). Elle mesure le volume, pas l'habitude. À n'utiliser que si le niveau B est refusé.
+- **Proposée** : utilisateurs distincts consultant une prévision au moins deux jours différents dans la semaine.
+- **Faisabilité** : **non mesurable aujourd'hui**. Les personnes distinctes demanderaient un compte (écarté). Les navigateurs distincts demanderaient le niveau B (non validé).
+- **Indicateur provisoire, mesurable avec le lot A** : **sessions avec prévision par semaine** (`ev/prevision`, colonne visiteurs). Il mesure le volume d'usage, pas l'habitude. Il suffit à suivre l'activation et la tendance en attendant une décision sur B.
+- Pour couvrir aussi les pages `/spots/x/`, il faut le lot 6, coordonné avec Codex.
 
 ---
 
-## 3. Choix à valider avant toute mise en production
+## 3. Lots et ordre de réalisation
 
-| # | Choix | Confidentialité | Recommandation |
-|---|---|---|---|
-| 1 | Corriger A1 (chemins distincts) | Aucun changement | **Oui** |
-| 2 | Événements du niveau A | Aucune donnée personnelle, rien de stocké | **Oui** |
-| 3 | Repère local `hlStats` (niveau B) | Écriture sur l'appareil : exemption CNIL à vérifier (§ 4) | **Oui, si René confirme l'exemption** |
-| 4 | Lien « Ne plus être compté » et page Confidentialité complétée | Améliore | **Oui, en même temps que 2 et 3** |
-| 5 | Page `/avis/` (§ 5) | E-mail envoyé volontairement par le visiteur | Oui, une fois `contact@` créé |
-| 6 | Script de mesure sur les pages `/spots/x/` | Comme 2 et 3 | À décider **avec Codex** (gabarit SEO) |
+1. **Lot 1, prioritaire : opposition et Confidentialité.**
+   - Lien « Ne plus être compté » sur la page Confidentialité. Il pose `skipgc` et affiche clairement l'état, avec un lien pour annuler.
+   - **Vérification dans le réseau** : plus aucune requête vers GoatCounter, ni page vue ni événement.
+   - Mise à jour de la page : usages du stockage local, destinataire et hébergement de GoatCounter, finalités, durées vérifiées. Sans affirmer une conformité non démontrée.
+2. **Lot 2 : A1 et événements A**, selon les règles du § 2.
+3. **Lot 3 : page `/avis/`**, après confirmation que `contact@houlalah.fr` reçoit les messages (§ 5).
+4. **Lot 4 : mesure des pages `/spots/x/`**, avec Codex.
+5. **Niveau B** : revue séparée, seulement avec un dossier d'exemption complet (§ 4) ou un consentement.
 
-## 4. Exemption CNIL : conditions à vérifier pour le niveau B
+Chaque lot est implémenté sur la branche **après accord du porteur**, puis vérifié en navigateur, sur ordinateur et sur téléphone, avant toute publication.
 
-D'après les lignes directrices « cookies et autres traceurs » et la recommandation de la CNIL sur la mesure d'audience exemptée, **à confirmer en revue** :
+## 4. Exemption CNIL : ce qu'il faudrait démontrer pour le niveau B
 
-- finalité **strictement limitée** à la mesure d'audience du site, pour Houlalah seul ;
-- des **statistiques anonymes** seulement, sans recoupement avec d'autres données et sans transmission à des tiers pour leur propre compte ;
-- **pas de suivi** sur d'autres sites ;
-- durée de vie du traceur de **13 mois au plus**, sans prolongation à chaque visite ; données conservées **25 mois** au plus ;
-- géolocalisation pas plus précise que la ville ;
-- **information** des visiteurs et moyen simple de **s'opposer**.
+Sources : [CNIL, solutions pour les outils de mesure d'audience](https://www.cnil.fr/fr/cookies-solutions-pour-les-outils-de-mesure-daudience) ; [CNIL, mesurer la fréquentation](https://www.cnil.fr/fr/mesurer-la-frequentation-de-vos-sites-web-et-de-vos-applications).
 
-Le repère `hlStats` y répond par construction : des dates au jour, aucun identifiant, rien n'est envoyé tel quel, effacement au bout de 13 mois, lien d'opposition. Reste un point à faire confirmer : la durée de conservation chez GoatCounter, qu'il faut régler à 25 mois au plus dans ses paramètres (compte du porteur).
+| Condition | Ce qu'il faut documenter |
+|---|---|
+| Finalité strictement limitée à la mesure d'audience du seul site | Usage exact de chaque donnée stockée et envoyée |
+| Statistiques exclusivement anonymes | Absence de donnée par personne dans GoatCounter |
+| Aucun recoupement avec d'autres traitements | Ce qui est fait des exports |
+| Aucun suivi entre sites | Configuration GoatCounter |
+| Information et opposition effectives | Lot 1, testé dans le réseau |
+| Durée de vie du traceur fixe de 13 mois au plus, sans renouvellement | Code et test |
+| Conservation des informations de 25 mois au plus | Réglage du compte GoatCounter (porteur) |
+| Obligations et contrat de GoatCounter, transferts éventuels | Conditions et politique de GoatCounter |
+| Auto-évaluation | Outil d'auto-évaluation de la CNIL appliqué à la configuration précise |
+
+La déclaration générale RGPD de GoatCounter **ne prouve pas** l'exemption d'un dispositif modifié comme le nôtre.
 
 ---
 
@@ -168,49 +182,51 @@ Le repère `hlStats` y répond par construction : des dates au jour, aucun ident
 
 **Principe** : on demande sans interrompre. Pas de pop-up, pas de questionnaire obligatoire, pas de nouvel outil payant.
 
-1. **Lien discret « Un avis sur Houlalah ? »** dans le pied de page de toutes les pages (gabarit existant) et dans le menu de l'accueil. Il mène à une page `/avis/`, générée par `pipeline/pages.py` comme « À propos », sans refonte. Elle contient six questions ouvertes et un bouton « Répondre par e-mail », qui ouvre un e-mail déjà rempli vers `contact@houlalah.fr`. Rien n'est envoyé à un service tiers, et le visiteur choisit ce qu'il dit. On compte `ev/avis/ouvert` (niveau A) pour savoir si la page est trouvée.
+1. **Lien discret « Un avis sur Houlalah ? »** dans le pied de page et dans le menu de l'accueil. Il mène à `/avis/`, générée par `pipeline/pages.py` comme « À propos ». La page contient six questions ouvertes **facultatives** et un bouton « Répondre par e-mail », qui ouvre un e-mail déjà rempli vers `contact@houlalah.fr`. Elle dit à qui va le message, à quoi il sert et combien de temps il est gardé. Aucun formulaire et aucun service tiers. **Uniquement après confirmation que l'adresse reçoit les messages.**
    - Qu'est-ce qui vous amène sur Houlalah, et à quel moment de votre semaine ?
    - Quels sites ou applications regardez-vous aussi pour décider d'aller à l'eau ?
    - Qu'est-ce qui vous plaît, ou vous sert vraiment ?
    - Qu'est-ce qui vous manque ?
    - Qu'est-ce qui vous ferait revenir plus souvent, ou au contraire ne pas revenir ?
-   - Sur téléphone : que cherchez-vous en premier, depuis la plage ou avant de partir ? Une alerte ou un widget vous seraient-ils utiles ?
-   - (facultatif) « D'accord pour en parler 15 minutes ? Laissez un moyen de vous joindre. »
-2. **Huit entretiens de 15 à 20 minutes** (visio ou sur place) : quatre surfeurs recrutés via la page `/avis/`, et quatre via un club ou un surfshop des Landes ou du Pays basque, rencontrés par le porteur. On suit le même guide que les questions ci-dessus. Les notes sont anonymisées et rangées dans `docs/` (prénom ou initiales seulement, avec accord).
-3. **Option, si le porteur la valide** : un formulaire gratuit hébergé en Europe à la place de l'e-mail. Cela suppose de créer un compte, donc **non fait**.
-
-Ce qu'on en tire : une fiche « besoins observés » par thème (motivations, outils concurrents, plaisirs, manques, freins, mobilité), avec le nombre de personnes qui le disent. Les décisions produit partent de là, et non de suppositions.
+   - Sur téléphone : que cherchez-vous en premier, depuis la plage ou avant de partir ?
+   - (facultatif) « D'accord pour en parler 15 minutes ? Dites-le dans votre message. »
+2. **Huit entretiens de 15 à 20 minutes**, avec le même guide : quatre personnes venues de `/avis/` et quatre rencontrées par le porteur dans un club ou un surfshop. **Les notes restent privées**, hors du dépôt Git public. Seule une synthèse réellement anonymisée (thèmes et nombre de personnes, sans prénom ni initiales) peut entrer dans `docs/`.
+3. Option non retenue pour l'instant : un formulaire hébergé, qui suppose un compte et l'accord du porteur.
 
 ---
 
 ## 6. Pilotage : tableau de bord
 
-**Solution retenue** : le **tableau de bord de GoatCounter**, déjà disponible et gratuit, plus une **revue hebdomadaire de 15 minutes**. On y recopie neuf chiffres dans le tableau ci-dessous, tenu dans `docs/suivi-usage.md` (à créer à la première revue). Pas d'outil en plus, ni de code à maintenir.
+**Solution** : le tableau de bord gratuit de GoatCounter et une revue hebdomadaire de 15 minutes. Les chiffres ci-dessous sont recopiés dans un tableau privé ou dans `docs/suivi-usage.md` (agrégats seulement).
 
-| Étape | Chiffre de la semaine | Où le lire dans GoatCounter |
-|---|---|---|
-| **Acquisition** | Visiteurs ; 3 premières sources ; 3 premières pages d'entrée | Pages, Sites d'origine |
-| **Activation** | Visites avec prévision / visites (`ev/prevision` / visites) | Événements |
-| **Engagement** | Favoris ajoutés ; ouvertures de la carte ; recherches avec choix ; comparateurs ; 5 spots et 3 bouées les plus vus | Événements, Pages |
-| **Rétention** | Nouveaux ; retours J+1, J+7, J+30 ; **North Star** (`ev/nsm/2-jours`) | Événements (niveau B) |
-| **Qualité** | Erreurs et données anciennes par type | Événements |
-| **Écoute** | Avis reçus ; entretiens faits | Boîte `contact@` |
+| Étape | Chiffre de la semaine (toujours la colonne « visiteurs » = sessions) |
+|---|---|
+| **Acquisition** | Sessions ; 3 premières sources ; 3 premières pages d'entrée |
+| **Activation** | Sessions avec prévision (`ev/prevision`), comparées aux sessions du site |
+| **Engagement** | Sessions ayant ajouté un favori, ouvert la carte, choisi un résultat de recherche, ouvert un comparateur ; 5 spots et 3 bouées les plus vus |
+| **Rétention** | Non mesurable tant que le niveau B n'est pas tranché ; suivre l'indicateur provisoire « sessions avec prévision par semaine » |
+| **Qualité** | Sessions avec erreur, par type |
+| **Écoute** | Avis reçus ; entretiens faits |
 
-Plus tard, seulement si la revue manuelle devient pénible : un petit script qui lit l'export CSV de GoatCounter et remplit ce tableau. Il demanderait une clé d'API (secret GitHub). Non fait.
+Plus tard, seulement si la revue manuelle devient pénible : un script qui lit l'export CSV de GoatCounter (clé d'API en secret GitHub). Non fait.
 
 ## 7. Séparation avec le chantier de Codex
 
-Codex garde le SEO et le GEO : pages générées, canoniques, maillage, Search Console et ses protocoles J+7, J+14, J+28. Ce chantier-ci mesure **ce que les visiteurs font une fois sur le site**. Deux points de contact, à traiter ensemble : la correction d'A1, qui laisse la canonique intacte, et un éventuel script de mesure dans le gabarit `seo.page` (choix n° 6).
+Codex garde le SEO et le GEO : pages générées, canoniques, maillage, Search Console. Ce chantier mesure ce que les visiteurs font une fois sur le site. Points de contact : la correction d'A1 (la canonique reste intacte) et le lot 4 (gabarit `seo.page`).
 
-## 8. Ce qui a été fait sur cette branche
+## 8. Tests
 
-- Ce document.
-- `tests/test_mesure_audience.py`, ajouté au job `surete` : il vérifie que l'application et chaque page de contenu chargent GoatCounter une seule fois, qu'aucun autre outil de mesure ou de publicité n'est chargé, et que la page Confidentialité nomme GoatCounter et l'absence de cookie.
-- **Aucun changement** du site, de l'appli (PR #23 intacte), du moteur de prévision ou des pages SEO.
+- `tests/test_mesure_audience.py` (job `surete`) est un **garde-fou statique**. Il vérifie que le code HTML charge GoatCounter une fois et ne contient pas d'autre outil de mesure connu, et que la page Confidentialité le nomme. **Ce n'est ni une preuve de conformité RGPD/CNIL, ni une preuve d'absence de tout autre traceur, ni un test des événements.**
+- Scénarios en navigateur à ajouter avec les lots 1 et 2, requêtes observées dans le réseau :
+  - entrée sur `/?spot=x` ;
+  - page SEO `/spots/x/` ouverte directement ;
+  - navigation interne entre spots ;
+  - rechargement ;
+  - GoatCounter bloqué (bloqueur de publicité) ;
+  - opposition activée, puis annulée ;
+  - adresse avec `utm_source` et paramètres inconnus ;
+  - page sans JavaScript (lot 4).
 
-## 9. Étapes suivantes, après validation
+## 9. Ce qui a été fait sur cette branche
 
-1. Lot 1 : corriger A1, ajouter la fonction `track` et les événements du niveau A, compléter la page Confidentialité (lien d'opposition). Vérification dans le navigateur, sur ordinateur et sur téléphone, et requêtes GoatCounter observées.
-2. Lot 2 : niveau B (`hlStats`), si l'exemption est confirmée.
-3. Lot 3 : page `/avis/`, une fois `contact@houlalah.fr` actif.
-4. Première revue hebdomadaire une semaine après la publication du lot 1.
+- Ce document et le test statique. **Aucun changement** du site, de l'appli (PR #23 intacte), du moteur de prévision ou des pages SEO.

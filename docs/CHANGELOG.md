@@ -5,7 +5,8 @@
 ## 2 décembre 2026 — Mesure d'usage du site (branche `claude/product-analytics`, non publiée)
 
 - [Audit et plan de mesure](product-analytics.md) : GoatCounter ne compte que des pages vues ; `/?spot=x` est rangé sous `/spots/x/` (canonique lue par GoatCounter). Plan d'événements sans identifiant, rétention et North Star par repère local (exemption CNIL à confirmer), page d'avis discrète, revue hebdomadaire. Rien n'est changé sur le site.
-- Nouveau test `tests.test_mesure_audience` (job `surete`) : GoatCounter seul, une fois par page, annoncé dans Confidentialité.
+- Nouveau test `tests.test_mesure_audience` (job `surete`) : GoatCounter seul, une fois par page, annoncé dans Confidentialité (garde-fou statique, pas une preuve de conformité).
+- Revue de René : A1, événements A, opposition (prioritaire) et page d'avis validés sous conditions ; repère local (niveau B) non validé sans exemption démontrée ; méthode de rétention par cohorte corrigée ; notes d'entretiens hors du dépôt public.
 
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 

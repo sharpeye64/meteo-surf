@@ -5,7 +5,7 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 ## Priorité du 02/12 : usage du site web
 
 - **Appli mobile en pause** : la PR #23 est conservée telle quelle (ni fusion, ni suppression, ni développement).
-- **Mesure d'usage** — [audit et plan](product-analytics.md) sur `claude/product-analytics`, en revue chez René. Choix à valider avant tout code de production : § 3 du document.
+- **Mesure d'usage** — [audit et plan](product-analytics.md) sur `claude/product-analytics`, PR #35 relue par René : lots 1 (opposition), 2 (A1 + événements), 3 (avis) validés sous conditions, à coder après accord du porteur ; niveau B non validé.
 
 ## Point SEO/GEO
 

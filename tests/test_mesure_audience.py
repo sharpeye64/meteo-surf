@@ -1,10 +1,10 @@
-"""Mesure d'audience : ce qui est compté reste ce que la page Confidentialité annonce.   python -m tests.test_mesure_audience
+"""Garde-fou statique de la mesure d'audience (pas une preuve de conformité RGPD/CNIL).   python -m tests.test_mesure_audience
 
 Sans réseau. Vérifie que :
   - l'application (web/index.html) et chaque page générée (gabarit seo.page) chargent GoatCounter une seule fois ;
   - aucun autre outil de mesure ou de publicité n'est chargé ;
   - la page Confidentialité nomme GoatCounter et dit qu'il n'y a pas de cookie.
-Voir docs/product-analytics.md (audit du 02/12/2026).
+Ne teste ni les événements ni le réseau : voir docs/product-analytics.md, § 8.
 """
 import re
 from pathlib import Path
@@ -32,4 +32,4 @@ for spec in specs:
 
 privacy = pages.render(SITE, pages.PRIVACY)
 assert "GoatCounter" in privacy and "sans cookie" in privacy, "Confidentialité : GoatCounter et l'absence de cookie doivent être annoncés"
-print(f"OK : mesure d'audience conforme à la page Confidentialité ({len(specs) + 1} pages)")
+print(f"OK : GoatCounter seul et annoncé dans Confidentialité ({len(specs) + 1} pages)")
