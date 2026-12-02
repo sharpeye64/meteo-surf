@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 web/data/forecast.json
+web/data/home-index.json
 tides/raw/*
 history/
 !tides/raw/.gitkeep
@@ -14,5 +15,6 @@ web/meteo-surf-*/
 web/data/app/
 web/data/app.tmp/
 _site/
+_preview/
 web/health.json
 .cache/

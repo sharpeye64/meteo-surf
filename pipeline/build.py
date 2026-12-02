@@ -11,7 +11,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from . import appdata, archive, buoy, candhis, config, ibi_buoys, melange, omcache, safe, seo, history, marc, openmeteo, tides, timefmt
+from . import appdata, archive, buoy, candhis, config, home_index, ibi_buoys, melange, omcache, safe, seo, history, marc, openmeteo, tides, timefmt
 
 
 def log(msg):
@@ -327,6 +327,7 @@ def main():
     # forecast.json réécrit avec les erreurs de génération (avant, l'erreur SEO n'y figurait jamais : le fichier était déjà écrit)
     meta["errors"] = {k: safe.public_error(v) for k, v in meta["errors"].items()}   # fichier public : jamais d'adresse complète ni de clé
     config.OUTPUT_FILE.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    home_index.export(config.OUTPUT_FILE, spots)
     write_health(payload, spots)
     size = config.OUTPUT_FILE.stat().st_size / 1024
     log(f"OK : {config.OUTPUT_FILE} ({size:.0f} Ko) · erreurs : {list(meta['errors']) or 'aucune'}")
