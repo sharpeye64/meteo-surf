@@ -2,6 +2,10 @@
 
 _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / appli), par Claude Code._
 
+## Point lancement
+
+- [Recette de lancement](recette-lancement.md) sur `codex/integration-lancement` avec #39, #34 et #37. #35 en essai isolé, #40 en attente de revue. Autorisation du porteur et validation de René avant production.
+
 ## Point performance web
 
 - La PR #39 poursuit le [diagnostic mobile](audit-performance-web.md) avec [l’intégration de l’index, la recherche anticipée et le cache](performance-web/integration.md) sur `codex/performance-web`. Repli validé en cas de panne simultanée de l’index et du détail. Recette physique et vérification conjointe avec Atlantic Signature et la PR #35 avant fusion.

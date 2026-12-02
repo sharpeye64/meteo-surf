@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Préparation du lancement
+
+- [Branche de recette et procédure de publication](recette-lancement.md), avec comparaison SEO, mesure du parcours mobile et arbitrages en attente.
+
 ## 2 décembre 2026 — Diagnostic de performance web
 
 - [Analyse du chargement mobile](audit-performance-web.md) et comparaison locale de quatre variantes. Le prototype sert de banc de mesure pour la revue.
