@@ -2,7 +2,7 @@
 
 import argparse
 from bisect import bisect_right
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timedelta
 from functools import lru_cache
 import gzip
@@ -19,6 +19,7 @@ ORIGIN = audit.instant("2026-12-02T10:00:00Z")
 WEEK = timedelta(days=7)
 LAG = timedelta(hours=72)
 MAX_OBS_AGE = timedelta(hours=6)
+MAX_WEEKLY_REPORTS = 3
 BOOTSTRAP_ARCHIVE = "7e9e7184e87cb3979105a1ae3e1824c141c3a4f5"
 MILESTONES = {"j30": 30, "j60": 60, "j90": 90}
 
@@ -55,9 +56,33 @@ def periods(cutoff, period, week_start=None, *, as_of=None):
                 raise NoMatureWeek("aucune semaine prospective consolidée disponible")
         period = f"week-{start.date().isoformat()}"
         windows = {"week": (start, end)}
-    if cutoff < end + LAG:
+    if min(cutoff, as_of or cutoff) < end + LAG:
         raise ValueError("fenêtre provisoire, attendre la consolidation et vérifier history")
     return period, windows
+
+
+def registered(registry, record):
+    directory = registry / f"v{PROTOCOL}" / record
+    if not directory.exists():
+        return False
+    if not all((directory / name).is_file() for name in ("manifest.json", "scores.json.gz")):
+        raise ValueError(f"paquet incomplet dans le registre : {record}")
+    return True
+
+
+def missing_weeks(cutoff, registry, *, as_of):
+    _, windows = periods(cutoff, "weekly", as_of=as_of)
+    weeks = (windows["week"][1] - ORIGIN) // WEEK
+    starts = [(ORIGIN + i * WEEK).date().isoformat() for i in range(weeks)]
+    return [start for start in starts if not registered(registry, f"week-{start}")]
+
+
+def engine_identity(run):
+    engine = run.row.get("engine") or {}
+    method, code = engine.get("melange"), engine.get("code")
+    if isinstance(method, str) and method and isinstance(code, str) and re.fullmatch(r"[a-fA-F0-9]{7,40}", code):
+        return method, code.lower()
+    return None
 
 
 def snapshot_values(snapshot_time, issue, documents):
@@ -150,28 +175,32 @@ def report(root, revision, period, week_start=None, *, as_of=None):
     for name, window in windows.items():
         lo, hi = window
         by_version = defaultdict(list)
+        unversioned = 0
         for run in runs:
             if any(lo <= run.issued + lead * audit.HOUR < hi for lead in audit.LEADS):
-                version = (run.row.get("engine") or {}).get("melange") or "unknown"
-                by_version[version].append(run)
+                version = engine_identity(run)
+                if version is None:
+                    unversioned += 1
+                else:
+                    by_version[version].append(run)
         versions = {}
-        for version, batch in sorted(by_version.items()):
+        for (method, code), batch in sorted(by_version.items()):
             scores, exclusions = audit.audit_dataset(
                 "buoy_runs", batch, obs, spatial, cutoff,
                 window=window, persistence=persistence, block_origin=ORIGIN)
-            versions[version] = {
-                "runs": len(batch),
-                "engine_code_counts": dict(sorted(Counter(
-                    (r.row.get("engine") or {}).get("code") or "unknown" for r in batch).items())),
+            versions[f"{method}@{code}"] = {
+                "runs": len(batch), "engine_method": method, "engine_code": code,
                 "scores_hs": scores, "exclusions": exclusions,
             }
         groups[name] = {"start_utc": lo.isoformat(), "end_exclusive_utc": hi.isoformat(),
+                        "unversioned_runs": unversioned,
                         "run_coverage_by_lead": run_coverage(runs, window),
                         "observations": audit.observation_inventory(
                             {s: {t: r for t, r in series.items() if lo <= t < hi} for s, series in obs.items()}, cutoff),
                         "versions": versions}
     meta = {"protocol": PROTOCOL, "record": record, "analysis_code": revision, "history_commit": sha,
             "history_cutoff_utc": cutoff.isoformat(), "leads_h": audit.LEADS,
+            "engine_grouping": "melange+code",
             "threshold": {"pairs": audit.MIN_PAIRS, "utc_dates": audit.MIN_DAYS},
             "persistence_max_age_h": MAX_OBS_AGE / audit.HOUR,
             "input_sha256": audit.input_hashes(root, ("buoy_runs", "obs", "coast_obs"))}
@@ -189,6 +218,7 @@ def write_package(destination, meta, result):
                 "json_bytes": len(text), "gzip_bytes": len(packed),
                 "windows": {k: {"start_utc": w["start_utc"], "end_exclusive_utc": w["end_exclusive_utc"],
                                 "run_coverage_by_lead": w["run_coverage_by_lead"],
+                                "unversioned_runs": w["unversioned_runs"],
                                 "engine_versions": {v: len(x["scores_hs"]) for v, x in w["versions"].items()}}
                             for k, w in result["windows"].items()}}
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
@@ -203,19 +233,36 @@ def main():
     parser.add_argument("--period", default="weekly", choices=("weekly", *MILESTONES, "bootstrap"))
     parser.add_argument("--week-start")
     parser.add_argument("--as-of", type=audit.instant, help="date du calcul planifié, pour détecter une archive périmée")
+    parser.add_argument("--registry", type=Path, help="worktree du registre pour détecter les rapports existants")
     parser.add_argument("--revision", required=True, help="commit du code de l’analyse")
     args = parser.parse_args()
     archive, destination = args.archive.resolve(), args.destination.resolve()
     if destination.is_relative_to(archive) or not re.fullmatch(r"[a-f\d]{40}", args.revision, re.ASCII):
         parser.error("sortie hors de l’archive et SHA complet du code requis")
     try:
-        meta, scores = report(archive, args.revision, args.period, args.week_start, as_of=args.as_of)
+        if args.registry is not None:
+            _, cutoff = audit.snapshot(archive)
+            if args.period == "weekly" and args.week_start is None:
+                missing = missing_weeks(cutoff, args.registry, as_of=args.as_of)
+                starts = missing[:MAX_WEEKLY_REPORTS]
+                print("Semaines consolidées manquantes : " + (", ".join(missing) or "aucune"))
+                if len(missing) > len(starts):
+                    print(f"{len(missing) - len(starts)} semaine(s) reportée(s) au prochain passage.")
+            else:
+                record, _ = periods(cutoff, args.period, args.week_start, as_of=args.as_of)
+                starts = [] if registered(args.registry, record) else [args.week_start]
+                if not starts:
+                    print(f"Période déjà enregistrée : {record}")
+        else:
+            starts = [args.week_start]
+        for start in starts:
+            meta, scores = report(archive, args.revision, args.period, start, as_of=args.as_of)
+            print(write_package(destination, meta, scores))
     except NoMatureWeek as exc:
         if args.as_of is None:
             raise
         print(exc)
         return
-    print(write_package(destination, meta, scores))
 
 
 if __name__ == "__main__":

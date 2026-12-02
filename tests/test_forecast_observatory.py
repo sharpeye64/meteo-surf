@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tools import forecast_accuracy as audit
 from tools import forecast_observatory as obs
@@ -37,6 +38,39 @@ class ObservatoryTests(unittest.TestCase):
             self.assertEqual(name, label)
             self.assertEqual(windows["cumulative"], (obs.ORIGIN, audit.instant(end + "T10:00Z")))
             self.assertEqual(len(windows), 1 + days // 30)
+            maturity = audit.instant(end + "T10:00Z") + obs.LAG
+            with self.assertRaisesRegex(ValueError, "fenêtre provisoire"):
+                obs.periods(maturity - audit.HOUR, label)
+            self.assertEqual(obs.periods(maturity, label)[0], label)
+
+    def test_detect_missed_week_and_bound_recovery(self):
+        cutoff = audit.instant("2027-01-11T06:43Z")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "registry"
+            record = registry / "v1" / "week-2026-12-09"
+            record.mkdir(parents=True)
+            (record / "manifest.json").touch()
+            with self.assertRaisesRegex(ValueError, "paquet incomplet"):
+                obs.missing_weeks(cutoff, registry, as_of=cutoff)
+            (record / "scores.json.gz").touch()
+            missing = obs.missing_weeks(cutoff, registry, as_of=cutoff)
+            self.assertEqual(missing, ["2026-12-02", "2026-12-16", "2026-12-23", "2026-12-30"])
+            args = ["cli", str(root / "archive"), str(root / "out"), "--revision", "a" * 40,
+                    "--registry", str(registry), "--as-of", cutoff.isoformat()]
+            with (patch("sys.argv", args), patch.object(audit, "snapshot", return_value=("b" * 40, cutoff)),
+                  patch.object(obs, "report", return_value=({}, {})) as calculate,
+                  patch.object(obs, "write_package", return_value="package")):
+                obs.main()
+            self.assertEqual([call.args[3] for call in calculate.call_args_list], missing[:3])
+
+    def test_engine_code_changes_split_the_same_method(self):
+        issue = audit.instant("2026-12-02T10:00Z")
+        def run(code):
+            return audit.Run({"engine": {"melange": "melange-1", "code": code}}, issue, issue, issue)
+        self.assertEqual(obs.engine_identity(run("123abcd")), ("melange-1", "123abcd"))
+        self.assertNotEqual(obs.engine_identity(run("123abcd")), obs.engine_identity(run("456abcd")))
+        self.assertIsNone(obs.engine_identity(run(None)))
 
     def test_snapshot_uses_only_closed_recent_hour(self):
         issue = audit.instant("2026-12-02T10:00Z")
@@ -68,6 +102,7 @@ class ObservatoryTests(unittest.TestCase):
             meta = {"record": "j30", "protocol": 1}
             result = {"windows": {"cumulative": {"start_utc": "a", "end_exclusive_utc": "b",
                                                   "run_coverage_by_lead": {},
+                                                  "unversioned_runs": 0,
                                                   "versions": {"a": {"scores_hs": [{}, {}]}}}}}
             target = obs.write_package(directory, meta, result)
             manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))

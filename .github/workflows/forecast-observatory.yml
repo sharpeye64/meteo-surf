@@ -57,6 +57,7 @@ jobs:
             --revision "$GITHUB_SHA" --period bootstrap
           python -m tools.forecast_accuracy_anglet "$archive" > "$RUNNER_TEMP/anglet-gaps.json"
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["gap_hours"] == 303' "$RUNNER_TEMP/anglet-gaps.json"
+          python -c 'import json,sys; groups=json.load(open(sys.argv[1]))["windows"]["baseline"]["engine_versions"]; assert len(groups) > 1 and all(g.startswith("melange-1@") for g in groups)' "$RUNNER_TEMP/forecast-results/v1/bootstrap/manifest.json"
           cat "$RUNNER_TEMP/forecast-results/v1/bootstrap/manifest.json" >> "$GITHUB_STEP_SUMMARY"
 
   weekly:
@@ -75,8 +76,11 @@ jobs:
           python-version: "3.12"
       - name: Vérifier les règles de mesure
         run: python -m unittest -v tests.test_forecast_accuracy tests.test_forecast_observatory
+      - name: Lire le registre scientifique
+        run: bash tools/store_forecast_observatory.sh "$RUNNER_TEMP" prepare
       - name: Figer l’archive et calculer les rapports
         id: calculate
+        shell: bash
         env:
           PERIOD: ${{ inputs.period || 'weekly' }}
           WEEK_START: ${{ inputs.week_start }}
@@ -85,14 +89,14 @@ jobs:
           git init --quiet "$archive"
           git -C "$archive" fetch --no-tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/history
           git -C "$archive" checkout --quiet --detach FETCH_HEAD
-          args=(--revision "$GITHUB_SHA" --period "$PERIOD" --as-of "$(date -u +%FT%TZ)")
+          args=(--revision "$GITHUB_SHA" --period "$PERIOD" --as-of "$(date -u +%FT%TZ)" \
+            --registry "$RUNNER_TEMP/forecast-registry")
           if [[ -n "$WEEK_START" ]]; then args+=(--week-start "$WEEK_START"); fi
-          time python -m tools.forecast_observatory "$archive" "$RUNNER_TEMP/forecast-results" "${args[@]}"
+          time python -m tools.forecast_observatory "$archive" "$RUNNER_TEMP/forecast-results" "${args[@]}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -d "$RUNNER_TEMP/forecast-results/v1" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "En attente de la première semaine consolidée." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Conserver le rapport dans la branche scientifique
         if: steps.calculate.outputs.ready == 'true'
-        run: bash tools/store_forecast_observatory.sh "$RUNNER_TEMP"
+        run: bash tools/store_forecast_observatory.sh "$RUNNER_TEMP" store
