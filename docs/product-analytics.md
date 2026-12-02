@@ -1,13 +1,13 @@
 # Mesure d'usage et écoute des utilisateurs (site web)
 
-_Branche `claude/product-analytics`, PR #35. Première version le 02/12/2026 (Claude Code), mise à jour après la revue de René. **Rien n'est en production.**_
+_Branche `claude/product-analytics`, PR #35. Première version le 02/12/2026 (Claude Code), mise à jour après la revue de René, puis **lots 1, 2 et 4 implémentés sur la branche** (§ 10). **Rien n'est en production** avant la revue finale de René. Guide de lecture pour le porteur : [guide-goatcounter.md](guide-goatcounter.md)._
 
 ## En bref
 
 1. **Outil en place : GoatCounter**, sans cookie, gratuit, sur toutes les pages. Il compte **des pages vues et rien d'autre**. Aucun événement n'est mesuré : carte, recherche, favoris, comparateurs, erreurs.
 2. **Défaut de comptage** : une visite de l'application sur `/?spot=x` est rangée sous `/spots/x/`, avec la page Google du même spot.
 3. **Rétention et North Star** : impossibles avec l'outillage actuel. Le « repère local » proposé (niveau B) **n'est pas validé**. Toute lecture ou écriture sur l'appareil relève de l'article 82, et l'exemption de consentement reste à **démontrer** : l'absence d'identifiant ne suffit pas. Sans cette preuve, pas de niveau B sans consentement.
-4. **Lots validés par René, à coder après accord du porteur** : correction du comptage (A1), événements anonymes (A), option « Ne plus être compté » avec la page Confidentialité (prioritaire), puis page d'avis.
+4. **Lots validés par René, codés sur la branche après accord du porteur (§ 10)** : correction du comptage (A1), événements anonymes (A), option « Ne plus être compté » avec la page Confidentialité (prioritaire), puis page d'avis.
 5. **Aucun nouvel outil ni abonnement.**
 
 ## Revue de René (PR #35) — décisions
@@ -29,7 +29,7 @@ _Branche `claude/product-analytics`, PR #35. Première version le 02/12/2026 (Cl
 
 | Outil | Où | Ce qu'il fait | Coût |
 |---|---|---|---|
-| **GoatCounter** (`houlalah.goatcounter.com`) | `web/index.html` l. 19 ; gabarit `seo.page` (`pipeline/seo.py` l. 200), donc les pages spots, bouées, régions, destinations, guides et pages de contenu | Pages vues | 0 €, si l'usage reste **non commercial** (condition de l'hébergeur) |
+| **GoatCounter** (`houlalah.goatcounter.com`) | `web/index.html` l. 19 ; gabarit `seo.page` (`pipeline/seo.py` l. 200), donc les pages spots, bouées, régions, destinations, guides et pages de contenu | Pages vues | 0 € : service gratuit pour un « usage public raisonnable », personnel ou petite et moyenne entreprise ([conditions](https://www.goatcounter.com/terms)) |
 | **Search Console** | hors code | Impressions, clics et requêtes Google | 0 €. **Chantier de Codex**, auquel ce document ne touche pas |
 | Journaux GitHub Pages | hébergeur | Adresses IP techniques, inaccessibles pour nous | — |
 
@@ -147,16 +147,30 @@ Un script de 9,2 Ko chargé en `async` et une petite requête par page vue : c'e
 
 ## 3. Lots et ordre de réalisation
 
-1. **Lot 1, prioritaire : opposition et Confidentialité.**
+1. **Lot 1, prioritaire : opposition et Confidentialité.** _Fait sur la branche (§ 10)._
    - Lien « Ne plus être compté » sur la page Confidentialité. Il pose `skipgc` et affiche clairement l'état, avec un lien pour annuler.
    - **Vérification dans le réseau** : plus aucune requête vers GoatCounter, ni page vue ni événement.
    - Mise à jour de la page : usages du stockage local, destinataire et hébergement de GoatCounter, finalités, durées vérifiées. Sans affirmer une conformité non démontrée.
-2. **Lot 2 : A1 et événements A**, selon les règles du § 2.
+2. **Lot 2 : A1 et événements A**, selon les règles du § 2. _Fait sur la branche (§ 10)._
 3. **Lot 3 : page `/avis/`**, après confirmation que `contact@houlalah.fr` reçoit les messages (§ 5).
-4. **Lot 4 : mesure des pages `/spots/x/`**, avec Codex.
+4. **Lot 4 : mesure des pages `/spots/x/`**, avec Codex. _Fait sur la branche (§ 10)._
 5. **Niveau B** : revue séparée, seulement avec un dossier d'exemption complet (§ 4) ou un consentement.
 
 Chaque lot est implémenté sur la branche **après accord du porteur**, puis vérifié en navigateur, sur ordinateur et sur téléphone, avant toute publication.
+
+## 4 bis. Conditions de GoatCounter et réserves réglementaires (vérifiées le 02/12/2026)
+
+Lecture des pages publiques de GoatCounter : [conditions](https://www.goatcounter.com/terms), [confidentialité](https://www.goatcounter.com/help/privacy), [RGPD](https://www.goatcounter.com/help/gdpr), [sessions](https://www.goatcounter.com/help/sessions).
+
+- **Coût** : gratuit pour un « usage public raisonnable ». Une petite entreprise est acceptée, seul un très gros volume (des millions de pages par jour) ne l'est pas. Aucun abonnement n'est nécessaire. _La mention « usage non commercial » de la première version et de `ARCHITECTURE.md` était inexacte : elle est corrigée._
+- **Opérateur et hébergement** : service exploité par une personne physique, depuis l'Irlande. Les données sont hébergées chez Hetzner, en Allemagne et en Finlande (UE). Aucun transfert hors UE n'est mentionné.
+- **Données** : GoatCounter déclare ne stocker ni l'IP, ni le User-Agent complet, ni aucun identifiant. Les visites sont comptées avec une empreinte (site, navigateur, IP) gardée **8 heures en mémoire** seulement. La localisation est donnée au niveau du pays.
+- **Réserves, non levées** :
+  - **Pas de contrat de sous-traitance (DPA) proposé** sur les pages lues. Or GoatCounter reçoit l'IP au moment de la requête et agit comme sous-traitant (art. 28 RGPD). → Demander un DPA à l'opérateur, ou accepter et documenter le risque (décision du porteur, avis de René).
+  - **Durée de conservation** des statistiques globales : non indiquée et non réglable selon les pages lues. Il est seulement dit que la suppression du compte efface les données, avec des sauvegardes gardées jusqu'à 30 jours.
+  - La page RGPD de GoatCounter dit seulement qu'un bandeau n'est « probablement » pas nécessaire et conseille de consulter un juriste. **Ce n'est pas une preuve de conformité de notre dispositif.**
+  - L'opposition (`skipgc`) écrit une clé dans le navigateur, à la demande du visiteur et pour son seul choix : c'est une écriture nécessaire au service demandé.
+  - Les événements n'ajoutent aucune lecture ni écriture sur l'appareil, et aucune donnée sur la personne. Ils reçoivent le même traitement que les pages vues.
 
 ## 4. Exemption CNIL : ce qu'il faudrait démontrer pour le niveau B
 
@@ -227,6 +241,38 @@ Codex garde le SEO et le GEO : pages générées, canoniques, maillage, Search C
   - adresse avec `utm_source` et paramètres inconnus ;
   - page sans JavaScript (lot 4).
 
-## 9. Ce qui a été fait sur cette branche
+## 9. Ce qui a été fait avant implémentation
 
-- Ce document et le test statique. **Aucun changement** du site, de l'appli (PR #23 intacte), du moteur de prévision ou des pages SEO.
+- Ce document et le test statique, sans changement du site.
+
+## 10. Implémentation des lots 1, 2 et 4 (02/12/2026, accord du porteur, non publiée)
+
+### Comment ça marche
+
+- **Un seul bloc de mesure** (`GC_HEAD` dans `pipeline/seo.py`), **copié à l'identique** dans `web/index.html` ; le test refuse toute différence. Il remplace l'ancienne balise GoatCounter et il :
+  - désactive le comptage automatique (`no_onload`) et compte lui-même la page d'entrée **une seule fois**. Le chemin est l'adresse **sans ses paramètres**, sauf `?spot=` quand le spot existe (vérifié avec la liste `SPOTS`, une fois la page chargée). La canonique n'est **jamais** lue : **A1 est corrigé sans toucher au SEO** ;
+  - n'envoie que `ref`, `utm_source`, `utm_medium` et `utm_campaign`, et seulement si leur valeur est propre (lettres, chiffres, `.`, `_`, `-`, 40 caractères au plus). `fbclid`, `gclid`, `da` et tout autre paramètre sont retirés ;
+  - offre `hlTrack(nom)`, qui ne compte chaque événement qu'**une fois par chargement de page**, et `hlPage(chemin)` pour les changements de spot. Les deux gardent les envois en file d'attente tant que GoatCounter n'est pas chargé ;
+  - attend qu'un onglet ouvert en arrière-plan devienne visible avant de compter ;
+  - en cas d'opposition (`skipgc`), **ne charge même pas** `count.js` et n'envoie rien.
+- **Événements** (21 appels, noms fixes ou valeurs bornées, vérifiés par le test) : `prevision`, `carte/ouverte`, `carte/donnee/{houle,periode,vent}`, `carte/jour`, `recherche/choix`, `recherche/vide` (rien trouvé 1,5 s après la dernière frappe, sans le texte), `favori/{ajout,retrait}`, `bouee/<identifiant>`, `comparer/ouvert`, `modeles/ouvert`, `houle-detail/ouvert`, `nav/guide-prevision`, `nav/page-spot-application`, `erreur/serveur`, `erreur/chargement`, `erreur/carte`, `donnees/anciennes`.
+- **Lot 4, pages spots** : le tableau de la semaine porte `data-hl-prevision` (seulement s'il contient des jours). Le bloc commun envoie alors `ev/prevision`, le même événement que l'application : « sessions avec prévision » couvre ainsi l'application et les pages Google. **Le rendu et la canonique ne changent pas** ; sans JavaScript, rien n'est compté.
+- **Lot 1, page Confidentialité** (`pipeline/pages.py`) : elle décrit ce qui est compté, les fonctions mesurées, la session de 8 heures, l'opérateur et l'hébergement, la finalité, la liste à jour du stockage local, et ajoute le bouton **« Ne plus être compté » / « Être compté à nouveau »**. Le bouton est caché sans JavaScript, et un message s'affiche si le stockage est bloqué. Elle ne revendique aucune conformité.
+
+### Coordination avec Codex (gabarit SEO)
+
+Seulement deux changements dans `pipeline/seo.py` : la ligne GoatCounter du `<head>` de `page()` est remplacée par `{GC_HEAD}`, et l'attribut `data-hl-prevision` est ajouté sur le tableau de la semaine de `spot_page()`. Les branches de Codex qui touchent `seo.py` (`codex/seo-geo-guides`, `codex/seo-regions-villes`, `codex/seo-spots-v2`) ne modifient pas ces deux lignes. **À garder par Codex** : le placeholder `{GC_HEAD}` dans `page()`, et l'attribut sur le tableau des prévisions s'il est refait. Le test `tests.test_mesure_audience` échoue si l'un des deux disparaît.
+
+### Vérifications faites
+
+- **Tests automatisés** : `tests/mesure_site.test.js` (nouveau, 20 cas, avec un faux GoatCounter) : chemins, paramètres filtrés, spot inconnu, file d'attente, une fois par chargement, opposition sans chargement du script, onglet caché, page encore en chargement, stockage bloqué, page spot. `tests/test_mesure_audience.py` : bloc identique partout, événements bornés, page spot marquée, opposition présente. Les deux sont ajoutés au job `surete`. Toutes les suites existantes du robot et du site restent vertes.
+- **Navigateur, requêtes réelles** : copie locale du site, avec un serveur de test qui redirige le compteur vers lui-même et note chaque requête. **Aucune requête vers houlalah.goatcounter.com : les statistiques réelles ne sont pas faussées.** Constaté sur ordinateur (1366 px) et sur téléphone (375 px) :
+  - entrée `/?spot=lacanau-ocean&utm_source=test&fbclid=…` : chemin `/` (spot inconnu), seul `utm_source` transmis ;
+  - entrée `/?spot=mundaka` : chemin `/?spot=mundaka`, canonique toujours `/spots/mundaka/` ;
+  - accueil : `ev/carte/ouverte`, choix de période et de vent, recherche vide puis aboutie, jour changé ;
+  - prévision : favori ajouté puis retiré, Modèles, Détail de la houle, Comparer, bouée choisie, chacun **une fois** ;
+  - page spot `/spots/mundaka/` : page vue et `ev/prevision`, puis clic vers l'application : `/?spot=mundaka`, `ev/nav/page-spot-application`, `ev/prevision` ;
+  - guide → application : `ev/nav/guide-prevision` ;
+  - opposition : **zéro requête** et `count.js` non chargé, dans l'application comme sur les pages spots ; après « Être compté à nouveau », comptage normal ; un rechargement compte une fois de plus, sans doublon ;
+  - aucune régression visuelle constatée sur la prévision (ordinateur) et sur l'accueil (téléphone) ; aucune erreur de console liée au code.
+- **Pas vérifiable avant publication** : l'arrivée des données dans le vrai tableau de bord GoatCounter. Le format des requêtes est celui de `count.js` (même fonction `count`), mais il faudra le confirmer à la première revue après publication ([guide](guide-goatcounter.md)).

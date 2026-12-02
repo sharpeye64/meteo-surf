@@ -5,7 +5,7 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 ## Priorité du 02/12 : usage du site web
 
 - **Appli mobile en pause** : la PR #23 est conservée telle quelle (ni fusion, ni suppression, ni développement).
-- **Mesure d'usage** — [audit et plan](product-analytics.md) sur `claude/product-analytics`, PR #35 relue par René : lots 1 (opposition), 2 (A1 + événements), 3 (avis) validés sous conditions, à coder après accord du porteur ; niveau B non validé.
+- **Mesure d'usage** — [audit et plan](product-analytics.md) sur `claude/product-analytics`, PR #35 : lots 1 (opposition), 2 (A1 + événements) et 4 (pages spots) implémentés et vérifiés en navigateur, en attente de la revue finale de René ; lot 3 (avis) attend `contact@houlalah.fr` ; niveau B non validé. Lecture des chiffres : [guide-goatcounter.md](guide-goatcounter.md).
 
 ## Point SEO/GEO
 

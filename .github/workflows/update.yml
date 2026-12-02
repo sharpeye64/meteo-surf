@@ -71,6 +71,8 @@ jobs:
         run: |
           node tests/regles_site.test.js
           node tests/regles_app.test.mjs
+      - name: Mesure d'audience du site (chemins, paramètres filtrés, une fois par chargement, opposition)
+        run: node tests/mesure_site.test.js
   build:
     needs: surete
     # pas de vraie génération pour une pull request (ni appel aux API, ni archive, ni publication)
