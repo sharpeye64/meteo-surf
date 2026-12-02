@@ -3665,8 +3665,8 @@ html[data-sig][data-theme="dark"] .pv-head2{background:linear-gradient(180deg,#0
 html[data-sig] .pv-v{letter-spacing:-.04em}
 
 /* ---------- la règle de sonde : bord gradué des panneaux ---------- */
-html[data-sig] :is(.pv-near,.pv-rel,.pv-morein,.pv-cmp,.pv-hours,.sg-prof){position:relative}
-html[data-sig] :is(.pv-near,.pv-rel,.pv-morein,.sg-pbox)::before{content:"";position:absolute;z-index:2;left:28px;right:28px;top:0;height:7px;pointer-events:none;
+html[data-sig] :is(.pv-near,.pv-rel,.pv-morein,.pv-cmp,.pv-hours){position:relative}
+html[data-sig] :is(.pv-near,.pv-rel,.pv-morein)::before{content:"";position:absolute;z-index:2;left:28px;right:28px;top:0;height:7px;pointer-events:none;
   background:repeating-linear-gradient(90deg,var(--sg-tick) 0 1px,transparent 1px 10px) top/100% 4px no-repeat,repeating-linear-gradient(90deg,var(--sg-tick) 0 1px,transparent 1px 50px) top/100% 7px no-repeat}
 html[data-sig] :is(.pv-near,.pv-rel,.pv-morein,.pv-cmp){border-radius:22px}
 html[data-sig] .pv-hours{border-radius:26px}
@@ -3688,38 +3688,7 @@ html[data-sig] .pv-b+.pv-b{border-left-color:rgba(241,244,244,.12)}
 
 /* ---------- profil du jour ---------- */
 html[data-sig] .sg-sub{margin:-6px 0 18px;max-width:70ch;color:var(--pv-ink2);font-size:14.5px}
-html[data-sig] .sg-pbox{position:relative;padding:26px 28px 20px;border-radius:22px;background:var(--pv-card);box-shadow:0 0 0 1px var(--pv-line)}
-html[data-sig] .sg-pn+.sg-pn{margin-top:14px;padding-top:14px;border-top:1px dashed var(--pv-line)}
-html[data-sig] .sg-ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px}
-html[data-sig] .sg-ph b{font:800 14px/1.3 var(--disp);font-stretch:112%;letter-spacing:-.01em;color:var(--pv-ink)}
-html[data-sig] .sg-ph span{font:700 11px Manrope,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--pv-ink3)}
-html[data-sig] .sg-ph small{flex-basis:100%;font:500 12.5px/1.4 Manrope,system-ui,sans-serif;color:var(--pv-ink3)}
-html[data-sig] .sg-pob .sg-ph b{color:var(--pv-gold-ink)}
-html[data-sig] .sg-plot{position:relative;height:92px;margin-left:34px}
-html[data-sig] .sg-ptd .sg-plot{height:64px}
-html[data-sig] .sg-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-html[data-sig] .sg-plot path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-html[data-sig] .sg-fc{stroke:var(--sg-sonde);stroke-width:2.6}
-html[data-sig] .sg-fc-a{fill:color-mix(in srgb,var(--sg-sonde) 14%,transparent)!important;stroke:none}
-html[data-sig] .sg-td{stroke:var(--pv-tide);stroke-width:2;stroke-dasharray:1 0}
-html[data-sig][data-theme="dark"] .sg-fc{stroke:#7FB6D0}
-html[data-sig] .sg-ob{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--pv-card);box-shadow:inset 0 0 0 2.5px var(--pv-gold)}
-html[data-sig] .sg-ex{position:absolute;transform:translate(-50%,-115%);white-space:nowrap;font:600 11px Manrope,system-ui,sans-serif;color:var(--pv-ink3)}
-html[data-sig] .sg-ex.bm{transform:translate(-50%,25%)}
-html[data-sig] .sg-ex b{margin-right:4px;font-weight:800;color:var(--pv-tide)}
-html[data-sig] .sg-y{position:absolute;left:-34px;transform:translateY(-50%);font:600 11px Manrope,system-ui,sans-serif;color:var(--pv-ink3);font-variant-numeric:tabular-nums}
-html[data-sig] .sg-night{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--pv-ink) 6%,transparent)}
-html[data-sig] .sg-now{position:absolute;top:-6px;bottom:-4px;width:0;border-left:1.5px dashed var(--pv-ink2)}
 html[data-sig] .sg-none{position:absolute;inset:0;display:flex;align-items:center;margin:0;color:var(--pv-ink3);font-size:13.5px}
-html[data-sig] .sg-x{position:relative;height:18px;margin:8px 0 0 34px}
-html[data-sig] .sg-x span{position:absolute;white-space:nowrap;transform:translateX(-50%);font:700 11.5px Manrope,system-ui,sans-serif;color:var(--pv-ink3)}
-html[data-sig] .sg-x span:first-child{transform:none}html[data-sig] .sg-x span:last-child{transform:translateX(-100%)}
-html[data-sig] .sg-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;font:600 12.5px Manrope,system-ui,sans-serif;color:var(--pv-ink2)}
-html[data-sig] .sg-leg span:before{content:"";display:inline-block;vertical-align:middle;margin-right:6px;width:16px;height:0;border-top:2.6px solid var(--sg-sonde)}
-html[data-sig] .sg-leg .o:before{width:9px;height:9px;border:0;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--pv-gold)}
-html[data-sig] .sg-leg .t:before{border-top:2px solid var(--pv-tide)}
-html[data-sig] .sg-leg .n:before{width:12px;height:12px;border:0;background:color-mix(in srgb,var(--pv-ink) 10%,transparent)}
-html[data-sig] .sg-leg .w:before{width:0;height:12px;border:0;border-left:1.5px dashed var(--pv-ink2)}
 
 @media (max-width:900px){
   html[data-sig] .pv-sum{grid-template-columns:1fr 1fr}
@@ -3732,12 +3701,7 @@ html[data-sig] .sg-leg .w:before{width:0;height:12px;border:0;border-left:1.5px 
 }
 @media (max-width:640px){
   html[data-sig] .pv-hero h1{font-size:40px}
-  html[data-sig] .sg-clear{font-size:14.5px}
-  html[data-sig] .sg-pbox{padding:22px 16px 16px;border-radius:18px}
-  html[data-sig] .sg-plot{height:80px;margin-left:28px}
-  html[data-sig] .sg-x{margin-left:28px}
-  html[data-sig] .sg-y{left:-28px}
-  html[data-sig] .sg-ex{font-size:10px}
+  html[data-sig] .sg-clear{display:none}  /* revue de René : sur téléphone, la grille horaire d’abord ; la phrase ne faisait que répéter les cases */
   html[data-sig] .sg-lb,html[data-sig] .sg-km{display:none}
   html[data-sig] .pv-sum .pv-v{font-size:40px}
 }
@@ -3845,6 +3809,26 @@ html[data-sig][data-theme="dark"] .ho-zlo .ho-b.b-live{box-shadow:0 0 0 2px #E7B
 html[data-sig]:not([data-theme="dark"]) .pv-hh i,html[data-sig]:not([data-theme="dark"]) .pv-hn{color:#835A04}
 html[data-sig] .pv-v small,html[data-sig] .pv-meta{color:rgba(241,244,244,.72)}
 html[data-sig] .ho-tds button small{opacity:.8}
+/* bouées écartées pour ne rien couvrir : trait et point doré à la vraie position */
+html[data-sig] .ho-bw.sg-off::before{content:"";position:absolute;left:50%;top:50%;width:var(--len);height:0;border-top:1.5px solid #B07A0C;transform-origin:0 0;transform:rotate(var(--ang));pointer-events:none;z-index:-1}
+html[data-sig] .ho-bw.sg-off::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#B07A0C;box-shadow:0 0 0 1.5px #FBFBF8;pointer-events:none;z-index:-1}
+html[data-sig][data-theme="dark"] .ho-bw.sg-off::before{border-top-color:#E7B652}
+html[data-sig][data-theme="dark"] .ho-bw.sg-off::after{background:#E7B652;box-shadow:0 0 0 1.5px #0A1C29}
+html[data-sig] .ho-bw.sg-under{z-index:1}
+/* mode sombre : sélecteur de spot et boutons ronds (fermer, effacer) */
+html[data-sig][data-theme="dark"] dialog{background:#0B1F2C;color:#EAF1F3;border-color:rgba(234,241,243,.12)}
+html[data-sig][data-theme="dark"] dialog::backdrop{background:rgba(2,10,14,.62)}
+html[data-sig][data-theme="dark"] dialog .grp{background:#0B1F2C;color:#E7B652;border-bottom-color:rgba(234,241,243,.1)}
+html[data-sig][data-theme="dark"] dialog .it{color:#EAF1F3}
+html[data-sig][data-theme="dark"] dialog .it:hover{background:#0F2738}
+html[data-sig][data-theme="dark"] dialog .it small,html[data-sig][data-theme="dark"] dialog .it .muted{color:#9FB2BB}
+html[data-sig][data-theme="dark"] dialog .search{background:#0F2738;color:#B9C9D0}
+html[data-sig][data-theme="dark"] dialog .search input{color:#EAF1F3}
+html[data-sig][data-theme="dark"] dialog .search input::placeholder{color:#8FA3AD}
+html[data-sig][data-theme="dark"] dialog .tabs button{color:#C9D6DC;border-color:rgba(234,241,243,.18)}
+html[data-sig][data-theme="dark"] dialog .tabs button[aria-pressed="true"]{background:#EAF1F3!important;border-color:#EAF1F3!important;color:#0A2233!important}
+html[data-sig][data-theme="dark"] dialog .glassbtn{background:rgba(234,241,243,.1)!important;color:#EAF1F3!important;box-shadow:none!important}
+html[data-sig][data-theme="dark"] :is(.ho-sx,.ho-qx){background:rgba(234,241,243,.12);color:#EAF1F3}
 
 </style>
 </head>
@@ -4054,6 +4038,7 @@ async function readyDetail(minimum){
     const next=prepareForecast(file);
     if(minimum?.meta&&next.generation!==minimum.generation&&weatherOrder(next,minimum)<0) throw new Error('Détail plus ancien');
     rememberWeather('forecast',file);
+    if(Date.now()-Date.parse(next.meta.generated)>3*36e5) hlTrack('donnees/anciennes');   // mesure d'audience (#35), quel que soit le chemin du détail
     return next;
   };
   const pending=detailFile();
@@ -4067,7 +4052,6 @@ async function readyDetail(minimum){
 }
 async function loadServer(){
   Object.assign(state,await readyDetail());
-  if(Date.now()-Date.parse(state.meta.generated)>3*36e5) hlTrack('donnees/anciennes');
 }
 async function load(){ try{ await loadServer(); } catch(e){ console.info('Mode direct (pas de forecast.json) :', e.message); hlTrack('erreur/serveur'); state.mode='live'; state.tides={}; state.coef={}; state.reliability=null; await loadLive(); } }
 // Pleines et basses mers à la minute (calcul harmonique) pour un jour donné, sinon null.
@@ -5438,7 +5422,7 @@ function pvTable(day,hrs){
   const liveH=state.live&&state.day===0?Math.round(state.liveHour):null, cf=state.coef&&state.coef[day.date], cmax=cf&&cf.length?Math.max(...cf):null;
   /* libellé de ligne : pictogramme + texte (texte masqué sur téléphone, unité sous le pictogramme) ; un toucher affiche le nom complet */
   const L=(row,ic,txt,unit,full,cls,mu,abbr)=>`<div class="pv-lab${cls?' '+cls:''}" style="grid-row:${row}"${full?` role="button" tabindex="0" aria-label="${full}" data-tip="${full}"`:''}><span>${ic?pvI(ic):''}<em class="pv-lt">${txt}</em>${abbr?`<b class="pv-ab" aria-hidden="true">${abbr}</b>`:''}</span>${unit?`<small${mu?` data-m="${mu}"`:''}>${unit}</small>`:''}</div>`;
-  let c=L(1,'','','','')+L(2,'wave','Vagues','m','Hauteur de la houle, en mètres')+L(3,'period','Période','s','Période et direction de la houle')+L(4,'models','Accord','','Accord des modèles de vagues')+L(5,'wind','Vent','km/h','Vent moyen, en km/h, et sa direction')+L(6,'tide','Marée',cmax?'coef '+cmax:'',cmax?`Marée, coefficient ${cmax}`:'Marée','',cmax||'');
+  let c=L(1,'','','','')+(sgOn()?L(2,'wave','Houle','m · au large','Hauteur significative de la houle prévue au large du spot, en mètres. Ce n’est pas la hauteur des vagues au déferlement.'):L(2,'wave','Vagues','m','Hauteur de la houle, en mètres'))+L(3,'period','Période','s','Période et direction de la houle')+L(4,'models','Accord','','Accord des modèles de vagues')+L(5,'wind','Vent','km/h','Vent moyen, en km/h, et sa direction')+L(6,'tide','Marée',cmax?'coef '+cmax:'',cmax?`Marée, coefficient ${cmax}`:'Marée','',cmax||'');
   hrs.forEach((h,i)=>{
     const col=i+2, nt=(h.hour<Math.floor(rise)||h.hour>Math.floor(set))?' pv-night':'', at=r=>`data-h="${h.hour}" style="grid-column:${col};grid-row:${r}`;
     const tag=h.hour===liveH?'<i class="pv-hn">maint.</i>':h.hour===Math.floor(rise)?'<i>lever</i>':h.hour===Math.floor(set)?'<i>coucher</i>':'';
@@ -5867,47 +5851,6 @@ function sgTideUpd(h,day){
 }
 
 /* ---------- profil du jour : trois bandes séparées, un seul axe des heures ---------- */
-function sgBuoySrc(c){ return c.kind==='coast'?'Cerema, réseau CANDHIS':c.key==='gascogne'?'Météo-France, bouée 62001':'Copernicus Marine'; }
-function sgProfile(d,day,k){
-  try{
-    const s=d.spot, A=6, B=21, X=hr=>((hr-A)/(B-A)*100), list=day.list.filter(h=>h.hour>=A&&h.hour<=B);
-    if(list.length<4) return '';
-    const cur=pickBuoy(buoyChoices(s));
-    const t0=tMs(day.date+'T06:00'+(list[0].time||'').slice(16)), toHr=ms=>A+(ms-t0)/36e5;
-    const base=cur?(cur.obs||[]).filter(o=>o.hs!=null):[]; if(cur&&cur.L&&cur.L.hs!=null&&(!base.length||tMs(cur.L.time)>tMs(base[base.length-1].t))) base.push({t:cur.L.time,hs:cur.L.hs});   /* la dernière mesure publiée peut être plus récente que la série */
-    const obs=k===0&&cur?base.map(o=>({hr:toHr(tMs(o.t)),hs:o.hs,t:o.t})).filter(o=>o.hr>=A&&o.hr<=B):[];
-    const top=pvNice(Math.max(1,...list.map(h=>h.H||0),...obs.map(o=>o.hs))*1.12);
-    const Y=v=>(100-v/top*92).toFixed(2), line=(a,f)=>a.map((p,i)=>(i?'L':'M')+X(p.hour).toFixed(2)+' '+f(p)).join('');
-    const sw=list.filter(h=>h.H!=null), lv=list.filter(h=>h.lvl!=null);
-    const ex=((state.tides[state.spot]||{}).extremes||[]).filter(e=>e.t.slice(0,10)===day.date).map(e=>({...e,hr:toHr(tMs(e.t))})).filter(e=>e.hr>=A&&e.hr<=B);
-    const lmax=Math.max(1,...lv.map(h=>h.lvl),...ex.map(e=>e.h))*1.08, TY=v=>(100-v/lmax*88).toFixed(2);
-    const sun=day.sun, nightL=sun?Math.max(0,X(hDec(sun.rise))):0, nightR=sun?Math.min(100,X(hDec(sun.set))):100;
-    const nl=tzNow(placeTz(s)), now=k===0?nl.h+nl.m/60:null;
-    const ticks=[6,9,12,15,18,21].map(x=>`<span style="left:${X(x)}%">${x} h</span>`).join('');
-    const night=`${nightL>0?`<i class="sg-night" style="left:0;width:${nightL}%"></i>`:''}${nightR<100?`<i class="sg-night" style="left:${nightR}%;right:0"></i>`:''}`;
-    const nowL=now!=null&&now>=A&&now<=B?`<i class="sg-now" style="left:${X(now)}%"></i>`:'';
-    const svg=(cls,d1,d2)=>`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${d2?`<path class="${cls}-a" d="${d2}"/>`:''}<path class="${cls}" d="${d1}"/></svg>`;
-    const ylab=(a)=>a.map(([v,y])=>`<span class="sg-y" style="top:${y}%">${v}</span>`).join('');
-    const p1=sw.length>1?svg('sg-fc',line(sw,h=>Y(h.H)),line(sw,h=>Y(h.H))+`L${X(sw[sw.length-1].hour).toFixed(2)} 100L${X(sw[0].hour).toFixed(2)} 100Z`):'';
-    const dots=obs.map(o=>`<i class="sg-ob" style="left:${X(o.hr).toFixed(2)}%;top:${Y(o.hs)}%" title="${fmt(o.hs)} m mesurés à ${sgHm(o.t)}"></i>`).join('');
-    const lastO=obs[obs.length-1];
-    const p3=lv.length>1?svg('sg-td',line(lv,h=>TY(h.lvl))):'';
-    const exl=ex.map(e=>`<span class="sg-ex ${e.type==='PM'?'pm':'bm'}" style="left:${X(e.hr).toFixed(2)}%;top:${TY(e.h)}%"><b>${e.type==='PM'?'PM':'BM'} ${sgHm(e.t)}</b>${fmt(e.h)} m</span>`).join('');
-    const pn=(cls,title,unit,src,body,yl)=>`<div class="sg-pn ${cls}"><div class="sg-ph"><b>${title}</b><span>${unit}</span><small>${src}</small></div><div class="sg-plot">${night}${yl}${body}${nowL}</div></div>`;
-    const ob=cur?pn('sg-pob',`Mesurée à la bouée ${cur.name}`,'mètres',`${cur.kind==='coast'?'Bouée côtière':'Bouée au large'}, à ${Math.round(cur.km)} km du spot · ${sgBuoySrc(cur)}${lastO?` · dernière mesure à ${sgHm(lastO.t)}`:''}`,
-      k===0?(obs.length?dots:'<p class="sg-none">Pas encore de mesure ce jour entre 6 h et 21 h.</p>'):'<p class="sg-none">Les mesures n’existent que pour le passé : rien à montrer pour ce jour.</p>',ylab([[fmt(top),8],[fmt(top/2),54],['0',100]])):'';
-    return `<section class="pv-sec sg-prof" aria-labelledby="sgProfT">
-      <div class="pv-sh"><h2 id="sgProfT">Le profil du jour</h2></div><p class="sg-sub">${pvDayLong(day,k)} · trois courbes séparées : la prévision n’est pas une mesure, et la bouée n’est pas sur le spot.</p>
-      <div class="sg-pbox">
-      ${pn('sg-pfc','Houle prévue au large du spot','mètres','Moyenne des modèles (Open-Meteo, Ifremer MARC) · heure par heure',p1,ylab([[fmt(top),8],[fmt(top/2),54],['0',100]]))}
-      ${ob}
-      ${pn('sg-ptd',`Marée${(state.tides[state.spot]||{}).label?' · '+state.tides[state.spot].label:''}`,'hauteur d’eau, mètres','Calcul harmonique Houlalah d’après les mesures REFMAR (Shom) · indicatif',p3+exl,'')}
-      <div class="sg-x">${ticks}</div>
-      <p class="sg-leg"><span class="f">Prévu</span><span class="o">Mesuré</span><span class="t">Marée</span><span class="n">Nuit</span>${now!=null?'<span class="w">Maintenant</span>':''}</p>
-      </div></section>`;
-  }catch(e){ return ''; }
-}
-
 /* ---------- accueil : carte claire « galet et mer profonde », côte doublée ; nuit = « Ligne de fond » ---------- */
 const SG_MAP={
   light:{land:'#E7E4DC',build:'#DCD8CE',water:'#8DB3C6',ww:'#7FA8BD',road:'#F6F5F1',bound:'rgba(10,34,51,.22)',lab:'#24343D',town:'#4C5C64',halo:'#E7E4DC',sea:'#2F607A',seaHalo:'rgba(141,179,198,.6)',country:'rgba(10,34,51,.36)',iso:['#5F8FA8','#7AA3B8','#86ADC0'],grat:'#0A2233',gratOp:.07},
@@ -5946,6 +5889,27 @@ function sgToggleTheme(){
   document.querySelectorAll('.sg-thb').forEach(b=>{ b.innerHTML=t==='dark'?PV_ICO.sun:PV_ICO.moon; b.setAttribute('aria-label',t==='dark'?'Passer en mode clair':'Passer en mode sombre'); b.title=t==='dark'?'Mode clair':'Mode sombre'; });
 }
 function sgThemeBtn(cls){ const d=sgDark(); return `<button type="button" class="${cls} sg-thb" aria-label="${d?'Passer en mode clair':'Passer en mode sombre'}" title="${d?'Mode clair':'Mode sombre'}" onclick="sgToggleTheme()">${d?PV_ICO.sun:PV_ICO.moon}</button>`; }
+/* bouées : une bouée qui couvrirait une étiquette de prévision ou une autre bouée s'écarte (vers le large d'abord),
+   reliée à sa vraie position par un trait doré. Sa taille ne change pas. */
+function sgBuoyDeclutter(groups){
+  const bm=HOME.bm||{}, btn=o=>o.el.firstChild;
+  const items=Object.keys(bm).map(id=>({id,el:bm[id].getElement()})).filter(o=>!o.el.hidden);
+  items.forEach(o=>{ o.el.classList.remove('sg-off','sg-under','is-under'); btn(o).style.translate=''; });
+  const boxes=groups.filter(g=>g.el&&!g.el.hidden).map(g=>{ const r=g.el.firstChild.getBoundingClientRect(); return {l:r.left-3,t:r.top-3,r:r.right+3,b:r.bottom+10}; });
+  const rank=o=>(HOME.selB&&HOME.selB.id===o.id?0:10)+({live:0,recent:1,old:2,off:3}[btn(o).dataset.f]??3);
+  items.sort((a,b)=>rank(a)-rank(b));
+  const rects=items.map(o=>btn(o).getBoundingClientRect());   // toutes les lectures avant les écritures
+  const hit=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
+  const steps=[[0,0]]; for(const d of [28,40,54]) for(const [x,y] of [[-1,0],[-.7,-.7],[-.7,.7],[0,-1],[0,1],[.7,-.7],[.7,.7],[1,0]]) steps.push([Math.round(x*d),Math.round(y*d)]);
+  items.forEach((o,k)=>{ const r=rects[k], cx=r.left+r.width/2, cy=r.top+r.height/2, hw=r.width/2+2, hh=r.height/2+2;
+    let pick=null;
+    for(const [dx,dy] of steps){ const c={l:cx+dx-hw,t:cy+dy-hh,r:cx+dx+hw,b:cy+dy+hh}; if(!boxes.some(b=>hit(c,b))){ pick={dx,dy,c}; break; } }
+    if(!pick){ o.el.classList.add('sg-under'); boxes.push({l:cx-hw,t:cy-hh,r:cx+hw,b:cy+hh}); return; }   // aucune place libre : reste en place, sous les étiquettes
+    boxes.push(pick.c);
+    if(!pick.dx&&!pick.dy) return;
+    o.el.classList.add('sg-off'); btn(o).style.translate=`${pick.dx}px ${pick.dy}px`;
+    o.el.style.setProperty('--len',Math.hypot(pick.dx,pick.dy).toFixed(1)+'px'); o.el.style.setProperty('--ang',Math.atan2(pick.dy,pick.dx).toFixed(3)+'rad'); });
+}
 
 /* ======================================== rendu ======================================== */
 function render(){
@@ -5988,7 +5952,7 @@ function render(){
       <div class="pv-head2">
       <div class="pv-when"><span class="pv-wt"><i class="pv-ld" id="pvLd"></i><b id="pvWhen">—</b></span>${state.mode==='server'&&state.meta?`<span class="pv-upd" title="Prévisions calculées à ${genLocal().hm}${fcStaleNote()}">${pvI('refresh')}${genLocal().hm}</span>`:''}<button type="button" class="pv-tbtn pv-nowb" id="pvNow" hidden>Revenir à maintenant</button></div>
       ${sgOn()?'<p class="sg-clear" id="sgClear"></p>':''}<div class="pv-sum" aria-live="polite">
-        <div class="pv-b pv-bh"><div class="pv-k">${pvI('wave')}Houle</div><div class="pv-v" id="pvS">—</div><div class="pv-s" id="pvSd"></div>${pvEq(day)}<p class="pv-sf" id="pvSf"></p></div>
+        <div class="pv-b pv-bh"><div class="pv-k">${pvI('wave')}${sgOn()?'Houle au large':'Houle'}</div><div class="pv-v" id="pvS">—</div><div class="pv-s" id="pvSd"></div>${pvEq(day)}<p class="pv-sf" id="pvSf"></p></div>
         <div class="pv-b pv-bw2"><div class="pv-k">${pvI('wind')}Vent</div><div class="pv-v" id="pvW">—</div><div class="pv-s" id="pvWd"></div><p class="pv-sf" id="pvWf"></p></div>
         ${sgOn()?sgTideCell():''}${pvObsCell(s)}
       </div>
@@ -6003,7 +5967,6 @@ function render(){
       <div class="pv-body" id="pvBody">${PV.view==='chart'?pvChart(d,k):pvTable(day,hrs)}</div>
       ${wn&&PV.view!=='chart'?`<p class="pv-fn pv-wn">${wn.trim()}</p>`:''}
     </section>
-    ${sgOn()?sgProfile(d,day,k):''}
     ${radarHtml(s)}
     ${pvNearHtml(s,k)}
     ${pvRelHtml()}
@@ -6522,6 +6485,7 @@ function homeCluster(){
     if(g.m.length>1){ b.dataset.n=g.m.length; b.title=`${s.n} · ${g.m.length} spots proches`; }
     else { delete b.dataset.n; b.title=''; }
     b.onclick=e=>{ e.stopPropagation(); homeTipHide(); homeSpot(s,!hoMob()); }; });
+  if(sgOn()) sgBuoyDeclutter(groups);
 }
 function homePad(extra){
   if(hoMob()) return {top:150,bottom:190,left:36,right:36};
@@ -6860,6 +6824,7 @@ async function start(){
   window.addEventListener('resize',()=>{ if(state.data) oceanSync(); });
   try{ const r=document.referrer&&new URL(document.referrer); if(r&&r.host===location.host){ if(r.pathname.startsWith('/guide/')) hlTrack('nav/guide-prevision'); else if(r.pathname.startsWith('/spots/')) hlTrack('nav/page-spot-application'); } }catch(e){}
   if(homeWanted()){
+    window.__gcSpot=null;   // mesure d'audience (#35) : la première prévision ouverte depuis la carte compte comme une page vue
     homeOpen();
     await homeLoadAndApply();
     return;

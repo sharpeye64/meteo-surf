@@ -1,7 +1,8 @@
 """Images de partage (1200 x 630) : une par spot et par bouée, avec la mesure ou la prévision du moment.
 
 Elles s'affichent quand on colle un lien dans WhatsApp, Instagram, Facebook, Messenger…
-Polices du site (Manrope, Unbounded, licence OFL) rangées dans pipeline/fonts pour un rendu identique partout.
+Identité Atlantic Signature : bleu nuit, règle de sonde, Archivo étendue pour le titre, Manrope pour le reste
+(licence OFL, rangées dans pipeline/fonts pour un rendu identique partout). La prévision est en bleu, la mesure cerclée d'or.
 Si Pillow manque ou si une image échoue, la page garde l'image générale web/og.png (rien ne casse)."""
 import math
 from pathlib import Path
@@ -10,7 +11,8 @@ W, H, S = 1200, 630, 2
 HERE = Path(__file__).resolve().parent
 FONTS = HERE / "fonts"
 BRAND_DIR = HERE.parent / "web" / "brand"
-SAND, MUTED, INK = (244, 226, 184), (174, 182, 180), (10, 17, 20)
+SAND, MUTED, INK = (231, 182, 82), (143, 163, 173), (10, 34, 51)   # or des mesures, gris marin, bleu nuit
+FOAM, SONDE, GOLD = (234, 241, 243), (127, 182, 208), (231, 182, 82)
 
 _cache = {}
 
@@ -21,7 +23,7 @@ def _font(name, size, weight):
     if key not in _cache:
         f = ImageFont.truetype(str(FONTS / name), int(size * S))
         try:
-            f.set_variation_by_axes([weight])
+            f.set_variation_by_axes([weight, 112] if name == "Archivo.ttf" else [weight])   # Archivo : graisse, puis largeur 112 %
         except Exception:
             pass
         _cache[key] = f
@@ -33,29 +35,23 @@ def _lerp(a, b, t):
 
 
 def _background():
-    """Fond mer sombre + trois vagues discrètes en bas. Calculé une seule fois, copié ensuite."""
+    """Fond bleu nuit, quadrillage discret et règle de sonde en haut. Calculé une seule fois, copié ensuite."""
     if "bg" in _cache:
         return _cache["bg"].copy()
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    from PIL import Image, ImageDraw
     img = Image.new("RGB", (W * S, H * S), INK)
     d = ImageDraw.Draw(img)
-    top, mid, bot = (10, 17, 20), (15, 36, 48), (10, 17, 20)
-    for y in range(H * S):
-        t = y / (H * S)
-        d.line([(0, y), (W * S, y)], fill=_lerp(top, mid, t / .5) if t < .5 else _lerp(mid, bot, (t - .5) / .5))
-    glow = Image.new("RGB", img.size, (0, 0, 0))
-    g = ImageDraw.Draw(glow)
-    cx, cy = int(W * .78 * S), int(H * .22 * S)
-    for r in range(560 * S, 0, -8 * S):
-        k = (1 - r / (560 * S)) ** 2.2
-        g.ellipse([cx - r, cy - r, cx + r, cy + r], fill=tuple(int(c * k * .55) for c in (40, 110, 140)))
-    img = ImageChops.add(img, glow.filter(ImageFilter.GaussianBlur(24 * S)))
-    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ld = ImageDraw.Draw(layer)
-    for base, amp, per, col, a in ((470, 26, 380, (67, 184, 201), 46), (520, 24, 330, (141, 191, 178), 40), (570, 20, 300, (244, 226, 184), 28)):
-        pts = [(x, (base + math.sin(x / (S * per) * 2 * math.pi + base) * amp) * S) for x in range(0, W * S + 8, 8)]
-        ld.polygon(pts + [(W * S, H * S), (0, H * S)], fill=col + (a,))
-    img = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    grid = _lerp(INK, FOAM, .045)
+    for x in range(0, W, 60):
+        d.line([(x * S, 0), (x * S, H * S)], fill=grid, width=S)
+    for y in range(0, H, 60):
+        d.line([(0, y * S), (W * S, y * S)], fill=grid, width=S)
+    for i, (y0, amp) in enumerate(((505, 18), (535, 16))):   # côte doublée, comme sur la carte de nuit
+        pts = [(x, (y0 + math.sin(x / (S * 210) + i * .9) * amp + math.sin(x / (S * 77)) * 4) * S) for x in range(0, W * S + 8, 8)]
+        d.line(pts, fill=_lerp(INK, SONDE, .22 - i * .08), width=2 * S)
+    tick = _lerp(INK, FOAM, .35)
+    for k, x in enumerate(range(0, W + 1, 12)):   # règle de sonde : un trait long tous les cinq
+        d.line([(x * S, 0), (x * S, (14 if k % 5 == 0 else 7) * S)], fill=tick, width=S)
     _cache["bg"] = img
     return img.copy()
 
@@ -69,8 +65,9 @@ def _fit(draw, text, name, size, weight, maxw):
     return _font(name, 40, weight)
 
 
-def _pill(img, x, y, label, value, unit, big):
-    """Pastille : sable pour la houle (principale), verre sombre pour le reste. Retourne la largeur occupée."""
+def _pill(img, x, y, label, value, unit, big, measured=False):
+    """Pastille principale : bleu « prévu au large » pour un spot, écume cerclée d'or « mesuré » pour une bouée ;
+    contour discret pour le reste. Retourne la largeur occupée."""
     from PIL import Image, ImageDraw
     d = ImageDraw.Draw(img)
     fl = _font("Manrope.ttf", 16, 800)
@@ -82,17 +79,17 @@ def _pill(img, x, y, label, value, unit, big):
     mask = Image.new("L", (int(pw), ph), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, int(pw) - 1, ph - 1], radius=26 * S, fill=255)
     if big:
-        g = Image.new("RGB", mask.size)
-        gd = ImageDraw.Draw(g)
-        for i in range(int(pw) + ph):
-            gd.line([(i, 0), (i - ph, ph)], fill=_lerp((244, 226, 184), (227, 194, 131), i / (pw + ph)))
-        img.paste(g, (int(x * S), int(y * S)), mask)
-        ink, lab, uni = (42, 33, 18), (110, 92, 56), (110, 92, 56)
+        img.paste(Image.new("RGB", mask.size, (251, 251, 248) if measured else (216, 233, 242)), (int(x * S), int(y * S)), mask)
+        if measured:
+            ImageDraw.Draw(img).rounded_rectangle([int(x * S), int(y * S), int(x * S + pw) - 1, int(y * S) + ph - 1], radius=26 * S, outline=(176, 122, 12), width=4 * S)
+            ink, lab, uni = (131, 90, 4), (131, 90, 4), (131, 90, 4)
+        else:
+            ink, lab, uni = (10, 34, 51), (51, 80, 95), (51, 80, 95)
     else:
         veil = Image.new("RGB", mask.size, (255, 255, 255))
         img.paste(veil, (int(x * S), int(y * S)), mask.point(lambda v: int(v * .09)))
-        ImageDraw.Draw(img).rounded_rectangle([int(x * S), int(y * S), int(x * S + pw) - 1, int(y * S) + ph - 1], radius=26 * S, outline=(70, 82, 88), width=S)
-        ink, lab, uni = (242, 239, 232), (150, 160, 158), (150, 160, 158)
+        ImageDraw.Draw(img).rounded_rectangle([int(x * S), int(y * S), int(x * S + pw) - 1, int(y * S) + ph - 1], radius=26 * S, outline=(51, 80, 95), width=S)
+        ink, lab, uni = FOAM, MUTED, MUTED
     d = ImageDraw.Draw(img)
     px, py = x * S + 30 * S, y * S
     d.text((px, py + 16 * S), label.upper(), font=fl, fill=lab)
@@ -103,12 +100,13 @@ def _pill(img, x, y, label, value, unit, big):
     return pw / S
 
 
-def render(out, tag, live, title, sub, pills):
+def render(out, tag, live, title, sub, pills, measured=False):
     """pills : liste de (libellé, valeur, unité) ; la première est mise en avant."""
     from PIL import Image, ImageDraw
     img = _background()
     d = ImageDraw.Draw(img)
     lock = Image.open(BRAND_DIR / "lockup.png").convert("RGBA")
+    lock.putalpha(lock.getchannel("A").point(lambda v: 0 if v < 12 else v))   # le fichier garde un voile presque transparent, visible sur le bleu nuit uni
     lw = 150 * S
     lock = lock.resize((lw, int(lw * lock.height / lock.width)), Image.LANCZOS)
     img.paste(lock, (70 * S, 46 * S), lock)
@@ -118,12 +116,12 @@ def render(out, tag, live, title, sub, pills):
     fl = _font("Manrope.ttf", 22, 800)
     d.ellipse([70 * S, 222 * S, 82 * S, 234 * S], fill=(31, 157, 85))
     d.text((96 * S, 215 * S), live.upper(), font=fl, fill=SAND)
-    f = _fit(d, title, "Unbounded.ttf", 76, 700, 1060)
-    d.text((70 * S, 248 * S), title, font=f, fill=(242, 239, 232))
+    f = _fit(d, title, "Archivo.ttf", 76, 800, 1060)
+    d.text((70 * S, 248 * S), title, font=f, fill=FOAM)
     d.text((70 * S, 360 * S), sub, font=_font("Manrope.ttf", 28, 500), fill=MUTED)
     x = 70
     for i, (lab, val, unit) in enumerate(pills):
-        x += _pill(img, x, 430, lab, val, unit, i == 0) + 18
+        x += _pill(img, x, 430, lab, val, unit, i == 0, measured) + 18
     fu = _font("Manrope.ttf", 26, 800)
     d.text((W * S - 70 * S - d.textlength("houlalah.fr", font=fu), 556 * S), "houlalah.fr", font=fu, fill=SAND)
     out = Path(out)
@@ -172,7 +170,7 @@ def buoy_image(root, b, now):
         rel = f"og/bouees/{b['slug']}.png"
         hh = L["time"][11:13].lstrip("0") or "0"
         render(Path(root) / rel, "Bouée en direct", f"Mesure réelle · relevé de {hh} h {L['time'][14:16]}", f"Bouée {b['name']}",
-               b["sub"][:1].upper() + b["sub"][1:], pills)
+               b["sub"][:1].upper() + b["sub"][1:], pills, measured=True)
         return rel
     except Exception:
         return None

@@ -5,11 +5,15 @@
 ## 2 décembre 2026 — Atlantic Signature (branche de recette, non publiée)
 
 - Nouvelle identité validée, appliquée au site sur `atlantic-signature` (`?sig=0` pour comparer). Elle couvre les polices, la carte claire et le mode sombre « Ligne de fond », les étiquettes de prévision et les bouées cerclées d'or, la phrase en clair, la marée dans le résumé, le profil du jour et un kit Instagram. [Bilan](atlantic-signature-bilan.md).
+- Revue de René (soir) : phrase en clair retirée sur téléphone, profil du jour retiré (doublon de la grille et de « Mesure en mer »), « Houle · m · au large » dans la grille, bouées écartées au lieu de se chevaucher, mode sombre vérifié écran par écran (sélecteur de spot, boutons de fermeture), pages générées et images de partage alignées (style seulement : contenus, adresses, canoniques et données structurées identiques).
+- Version combinée : la branche contient aussi la PR #39 (performances) et la PR #35 (mesure d'audience), pour une recette unique.
+
 ## 2 décembre 2026 — Diagnostic de performance web
 
 - [Analyse du chargement mobile](audit-performance-web.md) et comparaison locale de quatre variantes. Le prototype sert de banc de mesure pour la revue.
 - [Intégration en revue](performance-web/integration.md) de la recherche sur catalogue, de l’index cartographique et d’un cache validé par édition.
 - [Stabilisation du repli météo](performance-web/integration.md#stabilisation-après-la-dernière-revue) quand les deux fichiers échouent, avec protection des dernières copies valides entre onglets.
+
 ## 2 décembre 2026 — Mesure d'usage du site (branche `claude/product-analytics`, non publiée)
 
 - Lots 1, 2 et 4 implémentés ([détail](product-analytics.md), § 10) : bloc de mesure commun (`seo.GC_HEAD`) qui compte l'adresse sans paramètres (fin du mélange `/?spot=x` / `/spots/x/`, canoniques inchangées), 21 événements anonymes une fois par chargement, `ev/prevision` aussi sur les pages spots, bouton « Ne plus être compté » (plus aucune requête ni script GoatCounter) et page Confidentialité réécrite. Tests `tests/mesure_site.test.js` et `tests.test_mesure_audience`. [Guide GoatCounter](guide-goatcounter.md) pour le porteur. Réserves : pas de DPA proposé par GoatCounter, durée de conservation non indiquée (§ 4 bis).

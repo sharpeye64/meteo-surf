@@ -30,8 +30,8 @@ EXTRA_CSS = """
 .mapbox{position:relative;border-radius:24px;overflow:hidden;min-height:400px;border:1px solid var(--edge);background:#EFE9DC}
 @media(max-width:760px){.mapbox{min-height:300px}}
 #bmap{position:absolute;inset:0}#bmap .maplibregl-canvas{filter:none}
-.cur{background:radial-gradient(500px 240px at 100% 0%,rgba(217,164,65,.22),transparent 68%),#0B1B26;color:#F3EFE6;border-radius:24px;padding:24px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 60px -40px rgba(11,27,38,.6)}.cur .big{color:#F2C66B}.cur .live{color:#E6B95E}
-.k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:800}.cur .k{color:#E6B95E}
+.cur{background:#0A2233;color:#EAF1F3;border-radius:24px;padding:24px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 60px -40px rgba(11,27,38,.6)}.cur .big{color:#F2C66B}.cur .live{color:#E6B95E}
+.k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:800}.cur .k{color:#E7B652}
 .big{font-size:clamp(60px,9vw,88px);font-weight:800;line-height:.95;letter-spacing:-.04em}.big small{font-size:.3em;font-weight:600;letter-spacing:0;opacity:.7}
 .cur .when{font-size:13px;font-weight:600;opacity:.8}
 .cg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cg div{background:rgba(243,239,230,.06);box-shadow:inset 0 0 0 1px rgba(243,239,230,.1);border-radius:14px;padding:11px 14px}
@@ -56,7 +56,7 @@ details.more summary::-webkit-details-marker{display:none}details.more[open] sum
 .bidx a.mute{opacity:.55}
 ul.bidx{padding:0;margin:0}
 .bidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;list-style:none;padding:0;margin:0}
-.bidx a{display:block;background:var(--card);border-radius:20px;padding:16px 18px;text-decoration:none;color:var(--text);box-shadow:0 0 0 1px var(--edge);transition:transform .15s,box-shadow .15s}.bidx a:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(11,27,38,.22)}.bidx .v{font-family:Unbounded,system-ui,sans-serif;letter-spacing:-.04em}
+.bidx a{display:block;background:var(--card);border-radius:20px;padding:16px 18px;text-decoration:none;color:var(--text);box-shadow:0 0 0 1px var(--edge);transition:transform .15s,box-shadow .15s}.bidx a:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(11,27,38,.22)}.bidx .v{font-family:var(--disp);font-stretch:112%;letter-spacing:-.04em}
 .bidx b{font-size:18px}.bidx small{display:block;color:var(--muted)}.bidx .v{font-size:28px;font-weight:800;margin-top:6px}
 """
 
