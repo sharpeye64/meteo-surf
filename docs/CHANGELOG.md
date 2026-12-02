@@ -2,6 +2,11 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Audit des prévisions aux bouées
+
+- [Audit reproductible des archives](forecast-accuracy-audit.md). Métriques descriptives de hauteur significative à la bouée, paires communes et limites de l’évaluation du mélange et de la correction.
+- [Observatoire hebdomadaire indépendant](forecast-observatory.md), protocole à 30, 60 et 90 jours et [diagnostic des trous d’Anglet](forecast-anglet-gaps.md).
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.
