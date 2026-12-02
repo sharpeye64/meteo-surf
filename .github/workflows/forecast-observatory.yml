@@ -1,0 +1,91 @@
+name: Observatoire scientifique des prévisions
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/forecast-observatory.yml
+      - tools/forecast_accuracy.py
+      - tools/forecast_accuracy_anglet.py
+      - tools/forecast_observatory.py
+      - tools/store_forecast_observatory.sh
+      - tests/test_forecast_accuracy.py
+      - tests/test_forecast_observatory.py
+      - tests/test_forecast_registry.sh
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      period:
+        description: Fenêtre du protocole à évaluer
+        type: choice
+        options: [weekly, j30, j60, j90]
+        default: weekly
+      week_start:
+        description: Date UTC AAAA-MM-JJ pour rejouer une semaine précise
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests de l’audit et de l’observatoire
+        run: python -m unittest -v tests.test_forecast_accuracy tests.test_forecast_observatory
+      - name: Vérifier l’immutabilité du registre sur un dépôt local
+        run: bash tests/test_forecast_registry.sh
+      - name: Exécuter un audit sur l’instantané initial, en lecture seule
+        env:
+          BASELINE: 7e9e7184e87cb3979105a1ae3e1824c141c3a4f5
+        run: |
+          archive="$RUNNER_TEMP/forecast-history"
+          git init --quiet "$archive"
+          git -C "$archive" fetch --no-tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$BASELINE"
+          git -C "$archive" checkout --quiet --detach FETCH_HEAD
+          time python -m tools.forecast_observatory "$archive" "$RUNNER_TEMP/forecast-results" \
+            --revision "$GITHUB_SHA" --period bootstrap
+          python -m tools.forecast_accuracy_anglet "$archive" > "$RUNNER_TEMP/anglet-gaps.json"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["gap_hours"] == 303' "$RUNNER_TEMP/anglet-gaps.json"
+          cat "$RUNNER_TEMP/forecast-results/v1/bootstrap/manifest.json" >> "$GITHUB_STEP_SUMMARY"
+
+  weekly:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: scientific-forecast-observatory-registry
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier les règles de mesure
+        run: python -m unittest -v tests.test_forecast_accuracy tests.test_forecast_observatory
+      - name: Figer l’archive et calculer les rapports
+        env:
+          PERIOD: ${{ inputs.period || 'weekly' }}
+          WEEK_START: ${{ inputs.week_start }}
+        run: |
+          archive="$RUNNER_TEMP/forecast-history"
+          git init --quiet "$archive"
+          git -C "$archive" fetch --no-tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/history
+          git -C "$archive" checkout --quiet --detach FETCH_HEAD
+          args=(--revision "$GITHUB_SHA" --period "$PERIOD" --as-of "$(date -u +%FT%TZ)")
+          if [[ -n "$WEEK_START" ]]; then args+=(--week-start "$WEEK_START"); fi
+          time python -m tools.forecast_observatory "$archive" "$RUNNER_TEMP/forecast-results" "${args[@]}"
+      - name: Conserver le rapport dans la branche scientifique
+        run: bash tools/store_forecast_observatory.sh "$RUNNER_TEMP"

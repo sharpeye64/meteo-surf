@@ -4,6 +4,8 @@
 
 Les données sont figées au commit [`7e9e7184e87cb3979105a1ae3e1824c141c3a4f5` de history](https://github.com/sharpeye64/meteo-surf/tree/7e9e7184e87cb3979105a1ae3e1824c141c3a4f5), horodaté le 2 décembre à **09:12:59 UTC**. L’[extrait généré](forecast-accuracy-summary.json) fournit les empreintes des dix fichiers Git, l’inventaire par station et les résultats retenus dans les tableaux. Le script produit le JSON complet à la demande. Toutes les dates ci-dessous sont en UTC, sauf mention.
 
+[Exploitation hebdomadaire](forecast-observatory.md) · [Protocole prospectif J+30/J+60/J+90](forecast-observatory-protocol.md) · [Diagnostic des 303 heures manquantes d’Anglet](forecast-anglet-gaps.md)
+
 ## Profondeur et qualité
 
 | Archive | Premier → dernier passage nominal | Lignes / passages distincts | Ce qu’on peut comparer |

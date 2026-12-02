@@ -75,11 +75,11 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], encoding="utf-8").strip()
 
 
-def appearances(root):
+def appearances(root, datasets=DATASETS):
     """Première apparition de chaque ligne exacte sur la chaîne de publication Git."""
     command = ["git", "-C", str(root), "log", "HEAD", "--first-parent", "--reverse",
                "--no-ext-diff", "--no-textconv", "--no-renames", "--format=@forecast-audit %ct",
-               "-p", "--", *DATASETS]
+               "-p", "--", *datasets]
     found = {}
     date, dataset = None, None
     with subprocess.Popen(command, stdout=subprocess.PIPE, encoding="utf-8") as process:
@@ -336,16 +336,21 @@ class Sample:
                 "metrics": metrics}
 
 
-def audit_dataset(dataset, runs, observations, spatial, cutoff):
+def audit_dataset(dataset, runs, observations, spatial, cutoff, *, window=None, persistence=None, block_origin=None):
     counters = Counter()
     groups = {}
     field_presence = defaultdict(Counter)
+    paired_blocks = defaultdict(lambda: defaultdict(dict))
     keys = CORE if dataset == "runs" else ("base",) if dataset == "coast_runs" else V2_SERIES
+    if persistence is not None:
+        keys += ("persistence",)
     for run in runs:
         row = run.row
         stations = {"gascogne": {"models": row["models"]}} if dataset == "runs" else row["b"]
         for lead in LEADS:
             valid = run.issued + lead * HOUR
+            if window is not None and not window[0] <= valid < window[1]:
+                continue
             index = (valid - run.axis) // HOUR
             if valid > cutoff:
                 counters["target_after_cutoff"] += 1
@@ -377,6 +382,10 @@ def audit_dataset(dataset, runs, observations, spatial, cutoff):
                 else:
                     series = point["models"] if dataset == "runs" else {"base": point.get("hs")}
                     values = {k: v for k in keys if height(v := at(series.get(k), index))}
+                if persistence is not None:
+                    prior = persistence.get(run.issued, {}).get(station)
+                    if prior is not None:
+                        values["persistence"] = prior
 
                 def add(cohort, names):
                     if all(name in values for name in names):
@@ -385,6 +394,13 @@ def audit_dataset(dataset, runs, observations, spatial, cutoff):
                             if name not in bucket:
                                 bucket[name] = Sample()
                             bucket[name].add(values[name], hs, valid)
+                        if (block_origin is not None and hs is not None and len(names) == 2
+                                and ((lead == 6 and cohort == "active_correction") or (
+                                    lead == 24 and (cohort.startswith("raw_vs_") or cohort == "base_vs_persistence")))):
+                            block = (valid - block_origin) // timedelta(days=3)
+                            total = paired_blocks[(station, lead)][cohort].setdefault(block, [0, 0.0])
+                            total[0] += 1
+                            total[1] += abs(values[names[1]] - hs) - abs(values[names[0]] - hs)
 
                 for key in keys:
                     add("available", (key,))
@@ -394,6 +410,9 @@ def audit_dataset(dataset, runs, observations, spatial, cutoff):
                     add("common_core", (*CORE, "mix_raw"))
                     for key in (*CORE, "base", "marc"):
                         add("raw_vs_" + key, ("mix_raw", key))
+                    if persistence is not None:
+                        add("raw_vs_persistence", ("mix_raw", "persistence"))
+                        add("base_vs_persistence", ("base", "persistence"))
                     status, adjusted = corrected_value(row, point, index, values.get("mix_raw"), run.archived, valid)
                     counters["correction_" + status] += 1
                     if adjusted is not None:
@@ -410,27 +429,39 @@ def audit_dataset(dataset, runs, observations, spatial, cutoff):
                              for k, samples in sorted(joint.items())}}
         if dataset == "coast_runs":
             entry["coincident_fields_not_scored"] = dict(field_presence[(station, lead)])
+        if block_origin is not None:
+            entry["paired_blocks_72h"] = {
+                cohort: [{"block": b, "n": values[0], "sum_absolute_error_delta_m": round(values[1], 6)}
+                         for b, values in sorted(blocks.items())]
+                for cohort, blocks in sorted(paired_blocks[(station, lead)].items())}
         result.append(entry)
     return result, dict(counters)
 
 
-def analyse(root):
+def snapshot(root):
     if git(root, "rev-parse", "--show-prefix") or git(root, "status", "--porcelain", "--untracked-files=no"):
         raise ValueError("utiliser un worktree d’archives propre, à sa racine")
     if git(root, "rev-parse", "--is-shallow-repository") == "true":
         raise ValueError("historique Git complet requis pour la première apparition")
     sha, stamp = git(root, "show", "-s", "--format=%H %cI", "HEAD").split()
-    cutoff = instant(stamp)
+    return sha, instant(stamp)
+
+
+def input_hashes(root, folders):
+    files = [p for folder in folders for p in (root / folder).glob("*.json*")]
+    relative = sorted(p.relative_to(root).as_posix() for p in files)
+    return {p: sha256(subprocess.check_output(
+        ["git", "-C", str(root), "cat-file", "blob", f"HEAD:{p}"])).hexdigest() for p in relative}
+
+
+def analyse(root):
+    sha, cutoff = snapshot(root)
     first_seen = appearances(root)
     observations, issues = read_observations(root, cutoff)
     if not observations or not first_seen:
         raise ValueError("aucune archive exploitable dans ce worktree")
-    files = [p for folder in (*DATASETS, "obs", "coast_obs") for p in (root / folder).glob("*.json*")]
-    relative = sorted(p.relative_to(root).as_posix() for p in files)
-    fingerprints = {p: sha256(subprocess.check_output(
-        ["git", "-C", str(root), "cat-file", "blob", f"HEAD:{p}"])).hexdigest() for p in relative}
     output = {"snapshot": sha, "cutoff_utc": cutoff.isoformat(),
-              "input_sha256": fingerprints,
+              "input_sha256": input_hashes(root, (*DATASETS, "obs", "coast_obs")),
               "leads_h": LEADS, "threshold": {"pairs": MIN_PAIRS, "utc_dates": MIN_DAYS},
               "observation_issues": issues, "observations": observation_inventory(observations, cutoff), "datasets": {}}
     for dataset in DATASETS:
