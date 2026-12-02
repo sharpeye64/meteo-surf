@@ -18,7 +18,22 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://houlalah.fr/#org","name":"Houlalah","url":"https://houlalah.fr/","logo":"https://houlalah.fr/brand/icon-512.png","email":"contact@houlalah.fr","description":"Prévisions surf de la Bretagne au Portugal, vérifiées avec les mesures des bouées en mer."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Houlalah","url":"https://houlalah.fr/","description":"Prévisions surf sur la côte atlantique, de la Bretagne au Portugal : houle, vent, marée et coefficient.","inLanguage":"fr","publisher":{"@id":"https://houlalah.fr/#org"}}</script>
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml"><link rel="icon" href="brand/icon-192.png" sizes="192x192" type="image/png"><link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<script data-goatcounter="https://houlalah.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<script>/* mesure d'audience : docs/product-analytics.md */
+(function(){var W=window,L=location,S=new URLSearchParams(L.search),sp=S.get("spot"),Q=[],D={},R=0,q="",P0=L.pathname;
+["ref","utm_source","utm_medium","utm_campaign"].forEach(function(k){var v=S.get(k);if(v&&/^[\w.-]{1,40}$/.test(v))q+=(q?"&":"?")+k+"="+v});
+function off(){try{return localStorage.getItem("skipgc")==="t"}catch(e){return false}}
+function send(v){if(!off())W.goatcounter.count(v)}
+function put(v){if(off())return;R?send(v):Q.push(v)}
+W.goatcounter={no_onload:true,no_events:true};
+W.hlPage=function(p){put({path:p})};
+W.hlTrack=function(n){if(D[n])return;D[n]=1;put({path:"ev/"+n,title:n,event:true})};
+W.hlGcReady=function(){var g=W.goatcounter,gd=g.get_data;if(!g.count||R)return;g.get_data=function(v){var d=gd(v);d.q=q;return d};
+function go(){if(R)return;if(document.readyState==="loading")return document.addEventListener("DOMContentLoaded",go);R=1;if(L.pathname==="/"&&sp&&/^[a-z0-9-]{2,60}$/.test(sp)&&typeof SPOTS!=="undefined"&&typeof slugOf==="function"&&SPOTS.some(function(x){return slugOf(x.name)===sp}))P0+="?spot="+sp;send({path:P0});Q.splice(0).forEach(send)}
+if(document.visibilityState==="hidden"){document.addEventListener("visibilitychange",function f(){if(document.visibilityState!=="visible")return;document.removeEventListener("visibilitychange",f);go()})}else go()};
+document.addEventListener("DOMContentLoaded",function(){if(document.querySelector("[data-hl-prevision]"))W.hlTrack("prevision")});
+if(off())return;var s=document.createElement("script");s.async=true;s.dataset.goatcounter="https://houlalah.goatcounter.com/count";
+s.src="https://gc.zgo.at/count.js";s.onload=W.hlGcReady;document.head.appendChild(s);
+})();</script>
 <meta name="theme-color" content="#0A1114">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -4052,8 +4067,9 @@ async function readyDetail(minimum){
 }
 async function loadServer(){
   Object.assign(state,await readyDetail());
+  if(Date.now()-Date.parse(state.meta.generated)>3*36e5) hlTrack('donnees/anciennes');
 }
-async function load(){ try{ await loadServer(); } catch(e){ console.info('Mode direct (pas de forecast.json) :', e.message); state.mode='live'; state.tides={}; state.coef={}; state.reliability=null; await loadLive(); } }
+async function load(){ try{ await loadServer(); } catch(e){ console.info('Mode direct (pas de forecast.json) :', e.message); hlTrack('erreur/serveur'); state.mode='live'; state.tides={}; state.coef={}; state.reliability=null; await loadLive(); } }
 // Pleines et basses mers à la minute (calcul harmonique) pour un jour donné, sinon null.
 function exactTides(i,date){ const t=state.tides&&state.tides[i]; if(!t) return null;
   return t.extremes.filter(x=>x.t.slice(0,10)===date).map(x=>({t:x.type==='PM'?'Pleine mer':'Basse mer', type:x.type, hm:x.t.slice(11,13)+'h'+x.t.slice(14,16), hd:+x.t.slice(11,13)+(+x.t.slice(14,16))/60, h:x.h})); }
@@ -4611,7 +4627,7 @@ document.addEventListener('click',e=>{ if(!e.target.closest('.tipbtn,#tipLayer')
 document.addEventListener('click',e=>{ if(e.target.closest('#stkSpot')){ const o=document.getElementById('openPicker'); if(o) o.click(); } });
 window.addEventListener('scroll',()=>{ const el=document.getElementById('stk'); if(el) el.classList.toggle('on',scrollY>430); },{passive:true});
 document.addEventListener('click',e=>{ const b=e.target.closest('.rtog button,.pv-bsel button'); if(!b||!state.data) return;
-  state.radarView[state.data[state.spot].spot.name]=b.dataset.rv; saveRadarView(state.radarView);
+  state.radarView[state.data[state.spot].spot.name]=b.dataset.rv; saveRadarView(state.radarView); hlTrack('bouee/'+String(b.dataset.rv).toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40));
   const sec=b.closest('.radar'); if(sec){ const t=document.createElement('div'); t.innerHTML=radarHtml(state.data[state.spot].spot); sec.replaceWith(t.firstElementChild); } });
 /* Barre du bas (téléphone) et sections repliables */
 document.addEventListener('click',e=>{ const m=e.target.closest('a.mcard'); if(!m) return; const f=document.getElementById('f-radar'); if(f&&!f.open){ e.preventDefault(); f.open=true; setTimeout(()=>f.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'start'}),60); } });
@@ -4984,7 +5000,7 @@ function nearDeclutter(){
 async function initMap(){
   const box=document.getElementById('lmap'); if(!box) return;
   if(lmap){ try{ lmap.remove(); }catch(e){} lmap=null; } markers={};
-  try{ await homeLoadLib(); }catch(e){ box.parentElement.innerHTML='<p class="mapfallback">La carte n’a pas pu se charger (connexion ou bloqueur de contenu). Les spots les plus proches sont listés à côté.</p>'; return; }
+  try{ await homeLoadLib(); }catch(e){ hlTrack('erreur/carte'); box.parentElement.innerHTML='<p class="mapfallback">La carte n’a pas pu se charger (connexion ou bloqueur de contenu). Les spots les plus proches sont listés à côté.</p>'; return; }
   if(document.getElementById('lmap')!==box||!window.maplibregl) return;
   const k=state.day, sel=state.spot, nearSet=new Set(nearOf(sel,7).map(o=>o.i));
   const map=lmap=new maplibregl.Map({container:box,style:'https://tiles.openfreemap.org/styles/positron',center:spotPos(sel),zoom:10,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,cooperativeGestures:true,
@@ -5115,7 +5131,7 @@ function setCanon(slug){ try{ const u='https://houlalah.fr/'+(slug?'spots/'+slug
 function render_v1(){
   const d=state.data[state.spot], s=d.spot, k=state.day, day=d.days[k];
   if(!BOOT_HOME){ try{ document.title=`Météo surf ${s.name} : houle, vent, marée | Houlalah`; history.replaceState(null,'','?spot='+slugOf(s.name)); }catch(e){} }
-  try{ if(window.__gcSpot!==undefined && window.__gcSpot!==s.name && !BOOT_HOME && window.goatcounter && goatcounter.count) goatcounter.count({path:'/?spot='+slugOf(s.name), title:document.title}); window.__gcSpot=s.name; }catch(e){}   // à l'ouverture de l'accueil, on garde le titre et l'adresse de l'accueil (Google lit cette page)
+  try{ if(window.__gcSpot!==undefined && window.__gcSpot!==s.name && !BOOT_HOME) hlPage('/?spot='+slugOf(s.name)); window.__gcSpot=s.name; }catch(e){}   // à l'ouverture de l'accueil, on garde le titre et l'adresse de l'accueil (Google lit cette page)
   const isFav=state.fav.includes(s.name), sst=d.hours.find(h=>h.sst!=null)?.sst;
   const now=new Date();
   { const rs0=day.sun?hDec(day.sun.rise):8, ss0=day.sun?hDec(day.sun.set):18;
@@ -5935,7 +5951,7 @@ function sgThemeBtn(cls){ const d=sgDark(); return `<button type="button" class=
 function render(){
   const d=state.data[state.spot], s=d.spot, k=state.day, day=d.days[k];
   if(!BOOT_HOME){ try{ document.title=`Météo surf ${s.name} : houle, vent, marée | Houlalah`; history.replaceState(null,'','?spot='+slugOf(s.name)); setCanon(slugOf(s.name)); }catch(e){} }
-  try{ if(window.__gcSpot!==undefined && window.__gcSpot!==s.name && !BOOT_HOME && window.goatcounter && goatcounter.count) goatcounter.count({path:'/?spot='+slugOf(s.name), title:document.title}); window.__gcSpot=s.name; }catch(e){}
+  try{ if(window.__gcSpot!==undefined && window.__gcSpot!==s.name && !BOOT_HOME) hlPage('/?spot='+slugOf(s.name)); window.__gcSpot=s.name; if(!BOOT_HOME) hlTrack('prevision'); }catch(e){}
   const isFav=state.fav.includes(s.name), sst=d.hours.find(h=>h.sst!=null)?.sst, now=new Date();
   { const rs0=day.sun?hDec(day.sun.rise):8, ss0=day.sun?hDec(day.sun.set):18;
     const nl=tzNow(placeTz(s));   // heure du spot (issue #2)
@@ -6066,15 +6082,15 @@ function pvBindBody(){
 function pvRefreshCmp(){ const c=document.getElementById('pvCmp'); if(c) c.innerHTML=pvCmpHtml(); updateLive(); }
 function bind(){
   document.getElementById('openPicker').onclick=()=>{ renderPicker(); document.getElementById('picker').showModal(); fitPicker(); if(innerWidth>=700) document.getElementById('q').focus(); };
-  document.getElementById('favBtn').onclick=()=>{ const n=state.data[state.spot].spot.name; state.fav=state.fav.includes(n)?state.fav.filter(x=>x!==n):[...state.fav,n]; saveFav(); const b=document.getElementById('favBtn'), on=state.fav.includes(n); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Retirer de mes spots':'Ajouter à mes spots'); b.title=on?'Dans mes spots':'Ajouter à mes spots'; };
+  document.getElementById('favBtn').onclick=()=>{ const n=state.data[state.spot].spot.name; state.fav=state.fav.includes(n)?state.fav.filter(x=>x!==n):[...state.fav,n]; saveFav(); hlTrack(state.fav.includes(n)?'favori/ajout':'favori/retrait'); const b=document.getElementById('favBtn'), on=state.fav.includes(n); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Retirer de mes spots':'Ajouter à mes spots'); b.title=on?'Dans mes spots':'Ajouter à mes spots'; };
   if(sgOn()) document.getElementById('pvThemeBtn').classList.add('sg-thb'); document.getElementById('pvThemeBtn').onclick=sgOn()?sgToggleTheme:()=>{ const t=pvTheme()==='dark'?'light':'dark'; try{ localStorage.setItem('pvTheme',t); }catch(e){} document.documentElement.dataset.theme=t; const b=document.getElementById('pvThemeBtn'); b.innerHTML=t==='dark'?PV_ICO.sun:PV_ICO.moon; b.setAttribute('aria-label',t==='dark'?'Passer en mode clair':'Passer en mode sombre'); b.title=t==='dark'?'Mode clair':'Mode sombre'; };
-  document.getElementById('pvModels').onclick=()=>{ state.cmp=!state.cmp; document.getElementById('pvModels').setAttribute('aria-pressed',String(state.cmp)); pvSetView('table'); };
+  document.getElementById('pvModels').onclick=()=>{ state.cmp=!state.cmp; if(state.cmp) hlTrack('modeles/ouvert'); document.getElementById('pvModels').setAttribute('aria-pressed',String(state.cmp)); pvSetView('table'); };
   document.querySelectorAll('.pv-bar [data-view]').forEach(b=>b.onclick=()=>pvSetView(b.dataset.view));
   document.querySelectorAll('.pv-day').forEach(b=>b.onclick=()=>{ const y=scrollY; state.day=+b.dataset.d; render(); scrollTo(0,y); });
   document.getElementById('pvNow').onclick=()=>{ if(state.day!==0){ const y=scrollY; state.day=0; render(); scrollTo(0,y); } else { state.hour=state.liveHour; updateLive(); } };
-  document.getElementById('pvCompBtn').onclick=()=>{ PV.comp=!PV.comp; document.getElementById('pvComp').hidden=!PV.comp; document.getElementById('pvCompBtn').setAttribute('aria-expanded',String(PV.comp)); updateLive(); };
+  document.getElementById('pvCompBtn').onclick=()=>{ PV.comp=!PV.comp; if(PV.comp) hlTrack('houle-detail/ouvert'); document.getElementById('pvComp').hidden=!PV.comp; document.getElementById('pvCompBtn').setAttribute('aria-expanded',String(PV.comp)); updateLive(); };
   { const so=document.getElementById('pvSort'); if(so) so.onchange=()=>{ PV.sort=so.value; updateLive(); }; }
-  { const ct=document.getElementById('pvCmpT'); if(ct) ct.onclick=()=>{ PV.cmpOn=!PV.cmpOn; if(!PV.cmpOn) PV.cmp=[]; ct.setAttribute('aria-pressed',String(PV.cmpOn)); pvRefreshCmp(); }; }
+  { const ct=document.getElementById('pvCmpT'); if(ct) ct.onclick=()=>{ PV.cmpOn=!PV.cmpOn; if(!PV.cmpOn) PV.cmp=[]; else hlTrack('comparer/ouvert'); ct.setAttribute('aria-pressed',String(PV.cmpOn)); pvRefreshCmp(); }; }
   { const m=document.getElementById('pvRelMore'); if(m) m.ontoggle=()=>{ PV.relMore=m.open; }; }
   const nl=document.getElementById('pvNList');
   if(nl){
@@ -6151,8 +6167,8 @@ function bind_v1(){
   document.querySelectorAll('.spotdot').forEach(g=>{ g.addEventListener('click',()=>go(+g.dataset.i)); g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();go(+g.dataset.i);} }); });
 }
 document.getElementById('pkClose').onclick=()=>document.getElementById('picker').close();
-document.getElementById('pkList').addEventListener('click',e=>{const b=e.target.closest('.it'); if(!b)return; document.getElementById('picker').close(); go(+b.dataset.i);});
-document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value; renderPicker();});
+document.getElementById('pkList').addEventListener('click',e=>{const b=e.target.closest('.it'); if(!b)return; if(state.q.trim()) hlTrack('recherche/choix'); document.getElementById('picker').close(); go(+b.dataset.i);});
+document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value; renderPicker(); hlVide(!!state.q.trim()&&!document.querySelector('#pkList .it'));});
 document.getElementById('pkTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; state.filter=b.dataset.f; renderPicker(); document.getElementById('pkList').scrollTop=0; });
 
 
@@ -6326,7 +6342,7 @@ function homeStartMap(afterSearch=false){
   }
   HOME.mapPending=homeLoadLib().then(()=>{
     if(HOME.on&&HOME.weather&&!HOME.map) homeInitMap();
-  }).catch(()=>{ document.getElementById('hmMap')?.classList.add('off'); })
+  }).catch(()=>{ hlTrack('erreur/carte'); document.getElementById('hmMap')?.classList.add('off'); })
     .finally(()=>{ HOME.mapPending=null; });
 }
 function homeApplyWeather(weather){
@@ -6363,7 +6379,7 @@ function homeWeatherStatus(){
 }
 function homeOpen(fromSpot){
   const el=document.getElementById('home'); if(!el) return;
-  HOME.from=fromSpot===true?state.spot:null;
+  HOME.from=fromSpot===true?state.spot:null; hlTrack('carte/ouverte');
   HOME.on=true; document.body.classList.add('homeOn'); el.hidden=false;
   HOME.q=''; HOME.view='home'; HOME.sel=null; HOME.selB=null;
   try{ history.replaceState(null,'','./'); document.title=HOME_TITLE; setCanon(''); sessionStorage.setItem('homeOpen','1'); }catch(e){}
@@ -6566,7 +6582,7 @@ function homeTick(e){ if(!e) return; e.classList.remove('ho-tk'); void e.offsetW
 /* changement de donnée ou d'heure : les valeurs des marqueurs se renouvellent en douceur */
 function homeSwap(){ const e=document.getElementById('home'); if(!e) return; e.classList.remove('ho-sw'); void e.offsetWidth; e.classList.add('ho-sw'); clearTimeout(HOME.swt); HOME.swt=setTimeout(()=>e.classList.remove('ho-sw'),500); }
 function homeSetTime(i){
-  HOME.ti=clamp(i,0,HOME.T.length-1); homeSwap(); homeTimeUi(); homeMarks();
+  HOME.ti=clamp(i,0,HOME.T.length-1); hlTrack('carte/jour'); homeSwap(); homeTimeUi(); homeMarks();
   if(HOME.view==='spot'&&HOME.sel!=null){ const s=HOME.data.find(x=>x.i===HOME.sel); if(s) homeSpotNums(s); }
   if(HOME.view==='favs') homeFavList(document.getElementById(hoMob()?'hoSheet':'hoBody'));
 }
@@ -6588,7 +6604,7 @@ function homeBindUi(){
   qi.oninput=()=>{ HOME.q=qi.value; qx.hidden=!qi.value; if(HOME.q.trim()){ homeSheet(null); HOME.view='search'; } else if(HOME.view==='search') HOME.view=HOME.sel!=null?'spot':HOME.selB?'buoy':'home'; homePanel(); };
   qi.onkeydown=e=>{ if(e.key==='Enter'){ const f=document.querySelector('#hoBody .ho-it'); if(f) f.click(); } if(e.key==='Escape'){ qx.click(); } };
   qx.onclick=()=>{ qi.value=''; HOME.q=''; qx.hidden=true; if(HOME.view==='search') HOME.view=HOME.sel!=null?'spot':HOME.selB?'buoy':'home'; homePanel(); qi.blur(); };
-  const setV=v=>{ HOME.v=v; homeSwap(); try{ localStorage.setItem('hoVar',v); }catch(e){} document.getElementById('home').dataset.v=v; document.querySelectorAll('#hoVar [data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===v))); homeInd(document.getElementById('hoVar')); homeLegend(); homeMarks(); };
+  const setV=v=>{ HOME.v=v; hlTrack('carte/donnee/'+({H:'houle',T:'periode',W:'vent'}[v]||'autre')); homeSwap(); try{ localStorage.setItem('hoVar',v); }catch(e){} document.getElementById('home').dataset.v=v; document.querySelectorAll('#hoVar [data-v]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===v))); homeInd(document.getElementById('hoVar')); homeLegend(); homeMarks(); };
   HOME.setV=setV;
   document.querySelectorAll('#hoVar [data-v]').forEach(b=>b.onclick=()=>setV(b.dataset.v));
   const tb=()=>{ HOME.showBu=!HOME.showBu; try{ localStorage.setItem('hoBu',HOME.showBu?'1':'0'); }catch(er){} ['hoBuT','hoBuTM'].forEach(id=>{ const b=document.getElementById(id); b.setAttribute('aria-pressed',String(HOME.showBu)); b.setAttribute('aria-label',HOME.showBu?'Masquer les bouées':'Afficher les bouées'); }); homeMarks(); };
@@ -6669,6 +6685,7 @@ function homeSearch(){
   B.innerHTML=`<div class="ho-res">${L.map(s=>{ const x=homeVal(homeHour(s),v);
     return `<a class="ho-it" data-i="${s.i}" href="spots/${slugOf(s.n)}/" style="text-decoration:none"><span class="ho-pill" style="${x==null?'':pvCellCss(x,v)}">${homeTxt(x,v)}</span><span class="ho-rn"><b>${s.n}</b><small>${s.c&&hoNz(s.c)!==hoNz(s.n)?s.c+' · ':''}${s.r}</small></span></a>`; }).join('')}<div id="hoSearchExtras"></div></div>`;
   B.querySelectorAll('[data-i]').forEach(link=>link.onclick=e=>{
+    hlTrack('recherche/choix');
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0) return;
     if(!HOME.weather){ HOME.weatherFetch?.abort(); return; }
     e.preventDefault(); homeSpot(HOME.data.find(s=>s.i===+link.dataset.i),true);
@@ -6688,8 +6705,11 @@ function homeEnrichSearch(){
   extra.innerHTML=matches.map(homeBuRow).join('')+
     (!HOME.weather?'<p class="ho-note">En attendant les données interactives, les liens ouvrent les fiches datées.</p>':
       !rows.length&&!matches.length?'<p class="ho-note">Aucun spot ne correspond.</p>':'');
-  extra.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>homeBuoy(HOME.bu.find(x=>x.id===b.dataset.b)));
+  extra.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{ hlTrack('recherche/choix'); homeBuoy(HOME.bu.find(x=>x.id===b.dataset.b)); });
+  hlVide(!!HOME.weather&&!rows.length&&!matches.length);
 }
+/* recherche sans résultat : comptée si rien n'est trouvé 1,5 s après la dernière frappe (le texte n'est jamais envoyé) */
+function hlVide(empty){ clearTimeout(hlVide.t); if(empty) hlVide.t=setTimeout(()=>hlTrack('recherche/vide'),1500); }
 function homeClearQ(){ const qi=document.getElementById('hmQ'), qx=document.getElementById('hmQx'); HOME.q=''; if(qi){ qi.value=''; qi.blur(); } if(qx) qx.hidden=true; }
 function homeSpot(s,fly){
   if(!s) return;
@@ -6724,7 +6744,7 @@ function homeSpotPanel(s){
     <a id="hoStaticDetail" class="ho-more" href="spots/${slugOf(s.n)}/" hidden>Ouvrir la fiche datée ${HO_I.next}</a></div>`;
   if(mob){ homeSheet(html,'ho-sh-spot'); document.getElementById('hoBody').hidden=true; } else { const B=document.getElementById('hoBody'); B.hidden=false; B.innerHTML=html; }
   homeSpotNums(s);
-  document.getElementById('hoFv').onclick=e=>{ const on=!state.fav.includes(s.n); state.fav=on?[...state.fav,s.n]:state.fav.filter(x=>x!==s.n); saveFav(); const b=e.currentTarget; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Retirer de mes spots':'Ajouter à mes spots'); homeMarks(); };
+  document.getElementById('hoFv').onclick=e=>{ const on=!state.fav.includes(s.n); state.fav=on?[...state.fav,s.n]:state.fav.filter(x=>x!==s.n); saveFav(); hlTrack(on?'favori/ajout':'favori/retrait'); const b=e.currentTarget; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Retirer de mes spots':'Ajouter à mes spots'); homeMarks(); };
   document.getElementById('hoGo').onclick=e=>homeOpenDetail(s.i,e.currentTarget);
   { const m=document.getElementById('hoMs'); if(m&&cur) m.onclick=()=>{ const b=HOME.bu.find(x=>x.id===cur.key)||HOME.bu.find(x=>x.n===cur.name); if(b) homeBuoy(b); }; }
 }
@@ -6838,6 +6858,7 @@ addEventListener('pageshow',event=>{ if(event.persisted&&HOME.on) homeLoadAndApp
 async function start(){
   oceanInit();
   window.addEventListener('resize',()=>{ if(state.data) oceanSync(); });
+  try{ const r=document.referrer&&new URL(document.referrer); if(r&&r.host===location.host){ if(r.pathname.startsWith('/guide/')) hlTrack('nav/guide-prevision'); else if(r.pathname.startsWith('/spots/')) hlTrack('nav/page-spot-application'); } }catch(e){}
   if(homeWanted()){
     homeOpen();
     await homeLoadAndApply();
@@ -6850,6 +6871,7 @@ async function start(){
     try{ const want=new URLSearchParams(location.search).get('spot'); if(want){ const j=state.data.findIndex(x=>slugOf(x.spot.name)===want); if(j>=0) state.spot=j; } }catch(e){}
     BOOT_HOME=false; render(); refreshModels();
   }catch(err){
+    hlTrack('erreur/chargement');
     document.getElementById('app').innerHTML=`<div class="loading"><div class="disp">Les prévisions n’ont pas pu être chargées</div><div style="color:var(--muted);max-width:46ch">${/trop de requêtes|429/.test(err.message)?'Le service météo gratuit limite le nombre de requêtes et la limite est atteinte. Attends une à deux minutes, puis réessaie.':err.message+'. Vérifie ta connexion internet, puis réessaie.'}</div><button class="retry" onclick="location.reload()">Réessayer</button></div>`;
   }
 }

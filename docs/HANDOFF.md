@@ -9,6 +9,10 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 ## Point performance web
 
 - La PR #39 poursuit le [diagnostic mobile](audit-performance-web.md) avec [l’intégration de l’index, la recherche anticipée et le cache](performance-web/integration.md) sur `codex/performance-web`. Repli validé en cas de panne simultanée de l’index et du détail. Recette physique et vérification conjointe avec Atlantic Signature et la PR #35 avant fusion.
+## Priorité du 02/12 : usage du site web
+
+- **Appli mobile en pause** : la PR #23 est conservée telle quelle (ni fusion, ni suppression, ni développement).
+- **Mesure d'usage** — [audit et plan](product-analytics.md) sur `claude/product-analytics`, PR #35 : lots 1 (opposition), 2 (A1 + événements) et 4 (pages spots) implémentés et vérifiés en navigateur, en attente de la revue finale de René ; lot 3 (avis) attend `contact@houlalah.fr` ; niveau B non validé. Lecture des chiffres : [guide-goatcounter.md](guide-goatcounter.md).
 
 ## Point SEO/GEO
 

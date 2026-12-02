@@ -14,6 +14,26 @@ from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from . import config, timefmt
+
+# Mesure d'audience (docs/product-analytics.md) : copie identique dans web/index.html (vérifié par tests.test_mesure_audience).
+# GoatCounter ne compte plus seul : chemin = adresse sans paramètres (sauf « /?spot= » d'un spot connu, sur l'accueil seulement), jamais la canonique ; seuls
+# ref/utm_* propres partent ; événements une fois par chargement ; « Ne plus être compté » (skipgc) : le script de GoatCounter n'est même pas chargé.
+GC_HEAD = """<script>/* mesure d'audience : docs/product-analytics.md */
+(function(){var W=window,L=location,S=new URLSearchParams(L.search),sp=S.get("spot"),Q=[],D={},R=0,q="",P0=L.pathname;
+["ref","utm_source","utm_medium","utm_campaign"].forEach(function(k){var v=S.get(k);if(v&&/^[\\w.-]{1,40}$/.test(v))q+=(q?"&":"?")+k+"="+v});
+function off(){try{return localStorage.getItem("skipgc")==="t"}catch(e){return false}}
+function send(v){if(!off())W.goatcounter.count(v)}
+function put(v){if(off())return;R?send(v):Q.push(v)}
+W.goatcounter={no_onload:true,no_events:true};
+W.hlPage=function(p){put({path:p})};
+W.hlTrack=function(n){if(D[n])return;D[n]=1;put({path:"ev/"+n,title:n,event:true})};
+W.hlGcReady=function(){var g=W.goatcounter,gd=g.get_data;if(!g.count||R)return;g.get_data=function(v){var d=gd(v);d.q=q;return d};
+function go(){if(R)return;if(document.readyState==="loading")return document.addEventListener("DOMContentLoaded",go);R=1;if(L.pathname==="/"&&sp&&/^[a-z0-9-]{2,60}$/.test(sp)&&typeof SPOTS!=="undefined"&&typeof slugOf==="function"&&SPOTS.some(function(x){return slugOf(x.name)===sp}))P0+="?spot="+sp;send({path:P0});Q.splice(0).forEach(send)}
+if(document.visibilityState==="hidden"){document.addEventListener("visibilitychange",function f(){if(document.visibilityState!=="visible")return;document.removeEventListener("visibilitychange",f);go()})}else go()};
+document.addEventListener("DOMContentLoaded",function(){if(document.querySelector("[data-hl-prevision]"))W.hlTrack("prevision")});
+if(off())return;var s=document.createElement("script");s.async=true;s.dataset.goatcounter="https://houlalah.goatcounter.com/count";
+s.src="https://gc.zgo.at/count.js";s.onload=W.hlGcReady;document.head.appendChild(s);
+})();</script>"""
 from .seotext import fit, fit_desc
 
 SECTORS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
@@ -197,7 +217,7 @@ def page(site, title, desc, canonical, body, jsonld, base="../../", extra_css=""
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{og}"><meta name="twitter:title" content="{esc(title)}"><meta name="twitter:description" content="{esc(desc)}">
 <meta name="theme-color" content="#0B1B26">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script data-goatcounter="https://houlalah.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+{GC_HEAD}
 <link rel="icon" href="{base}brand/favicon.svg" type="image/svg+xml"><link rel="icon" href="{base}brand/icon-192.png" sizes="192x192" type="image/png"><link rel="shortcut icon" href="{base}favicon.ico"><link rel="apple-touch-icon" href="{base}brand/apple-touch-icon.png">
 <style>{CSS}{extra_css}</style>{ld}</head><body><div class="band">
 <header><a class="brand" href="{base}"><img class="mk" src="{base}brand/symbol.svg" alt="" height="26"><img class="bw" src="{base}brand/wordmark.svg" alt="{BRAND}" height="15"></a><a class="top" href="{base}{top[1]}">{top[0]}</a></header></div><main>
@@ -474,7 +494,7 @@ def spot_page(site, sp, spots_meta, payload, now, og_image=None):
 <p class="muted">{(esc(sp['type']) + ' · fond de ' + esc(sp['bottom'].lower()) + ' · ') if sp.get('type') and sp.get('bottom') else ''}{esc(locality)}, {esc(region)}.</p>{local_context}
 <p class="muted"><a href="../../comment-ca-marche/">Sources et méthode de prévision</a></p>
 {buoy_line}<h2>Houle et vent sur la semaine à {esc(name)}</h2>
-<table><thead><tr><th>Jour</th><th>Houle</th><th>Période</th><th>Vent</th>{"<th>Coef.</th>" if has_tides else ""}</tr></thead><tbody>{trs}</tbody></table>
+<table{" data-hl-prevision" if trs else ""}><thead><tr><th>Jour</th><th>Houle</th><th>Période</th><th>Vent</th>{"<th>Coef.</th>" if has_tides else ""}</tr></thead><tbody>{trs}</tbody></table>
 {"" if has_tides else '<p class="muted">Marées et coefficients non disponibles pour ce spot sur Houlalah.</p>'}
 <p class="muted"><a href="../../guide/comprendre-la-houle/">Comprendre la hauteur, la période et la direction de houle</a></p>
 {hours_html}{tides_html}
