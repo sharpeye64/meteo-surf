@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Acquisition du web
+
+- [Audit d’acquisition et benchmark](acquisition-growth.md), [plan 30/60/90 jours et expérimentations locales](backlog-growth-houlalah.md), [étude du widget](widget-houlalah-opportunite.md). Le lot documente les décisions à prendre avant activation des canaux.
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.
