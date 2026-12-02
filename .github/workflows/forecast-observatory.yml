@@ -76,6 +76,7 @@ jobs:
       - name: Vérifier les règles de mesure
         run: python -m unittest -v tests.test_forecast_accuracy tests.test_forecast_observatory
       - name: Figer l’archive et calculer les rapports
+        id: calculate
         env:
           PERIOD: ${{ inputs.period || 'weekly' }}
           WEEK_START: ${{ inputs.week_start }}
@@ -87,5 +88,11 @@ jobs:
           args=(--revision "$GITHUB_SHA" --period "$PERIOD" --as-of "$(date -u +%FT%TZ)")
           if [[ -n "$WEEK_START" ]]; then args+=(--week-start "$WEEK_START"); fi
           time python -m tools.forecast_observatory "$archive" "$RUNNER_TEMP/forecast-results" "${args[@]}"
+          if [[ -d "$RUNNER_TEMP/forecast-results/v1" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "En attente de la première semaine consolidée." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Conserver le rapport dans la branche scientifique
+        if: steps.calculate.outputs.ready == 'true'
         run: bash tools/store_forecast_observatory.sh "$RUNNER_TEMP"

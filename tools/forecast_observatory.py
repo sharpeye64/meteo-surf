@@ -23,6 +23,10 @@ BOOTSTRAP_ARCHIVE = "7e9e7184e87cb3979105a1ae3e1824c141c3a4f5"
 MILESTONES = {"j30": 30, "j60": 60, "j90": 90}
 
 
+class NoMatureWeek(ValueError):
+    """Le protocole n'a pas encore de première semaine consolidée."""
+
+
 def periods(cutoff, period, week_start=None, *, as_of=None):
     if week_start and period != "weekly":
         raise ValueError("week_start sert uniquement à rejouer une semaine")
@@ -48,7 +52,7 @@ def periods(cutoff, period, week_start=None, *, as_of=None):
             end = ORIGIN + (((as_of or cutoff) - LAG - ORIGIN) // WEEK) * WEEK
             start = end - WEEK
             if start < ORIGIN:
-                raise ValueError("aucune semaine prospective consolidée disponible")
+                raise NoMatureWeek("aucune semaine prospective consolidée disponible")
         period = f"week-{start.date().isoformat()}"
         windows = {"week": (start, end)}
     if cutoff < end + LAG:
@@ -204,7 +208,13 @@ def main():
     archive, destination = args.archive.resolve(), args.destination.resolve()
     if destination.is_relative_to(archive) or not re.fullmatch(r"[a-f\d]{40}", args.revision, re.ASCII):
         parser.error("sortie hors de l’archive et SHA complet du code requis")
-    meta, scores = report(archive, args.revision, args.period, args.week_start, as_of=args.as_of)
+    try:
+        meta, scores = report(archive, args.revision, args.period, args.week_start, as_of=args.as_of)
+    except NoMatureWeek as exc:
+        if args.as_of is None:
+            raise
+        print(exc)
+        return
     print(write_package(destination, meta, scores))
 
 

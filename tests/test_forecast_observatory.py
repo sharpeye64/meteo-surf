@@ -22,7 +22,7 @@ class ObservatoryTests(unittest.TestCase):
         for date in ("2026-12-09", "2026-12-03", "../x"):
             with self.assertRaises(ValueError):
                 obs.periods(cutoff, "weekly", date)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(obs.NoMatureWeek):
             obs.periods(audit.instant("2026-12-12T09:59Z"), "weekly")
         with self.assertRaisesRegex(ValueError, "fenêtre provisoire"):
             obs.periods(cutoff, "weekly", as_of=audit.instant("2026-12-21T06:43Z"))
