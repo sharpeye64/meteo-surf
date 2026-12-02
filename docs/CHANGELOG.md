@@ -2,6 +2,10 @@
 
 Évolutions significatives, de la plus récente à la plus ancienne. Le détail technique fin est dans `CLAUDE.md` et l'historique git. Tags `avant-…` = point de retour avant un chantier.
 
+## 2 décembre 2026 — Audit Brand & Growth
+
+- [Audit de première visite](audit-brand-growth.md) sur le site en production, avec captures, benchmark et tests utilisateurs proposés.
+
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
 - [Pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md). Comparatifs à date commune, repères côtiers vérifiés, marées par port et observations au large.

@@ -2,6 +2,10 @@
 
 _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / appli), par Claude Code._
 
+## Point Brand & Growth
+
+- [Audit du site en production, 2 décembre 2026](audit-brand-growth.md). Le parcours d’Anglet, les captures ordinateur et mobile, la référence de performance et les hypothèses à valider sont en revue sur `codex/brand-growth-audit`.
+
 ## Point SEO/GEO
 
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.
