@@ -6,6 +6,9 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 - Branche `atlantic-signature`, non poussée, en attente de la recette du porteur et de la revue de René. [Bilan, tests et limites](atlantic-signature-bilan.md).
 - À fusionner après la PR #39 (performances, Codex), puis refaire le banc.
+## Point performance web
+
+- La PR #39 poursuit le [diagnostic mobile](audit-performance-web.md) avec [l’intégration de l’index, la recherche anticipée et le cache](performance-web/integration.md) sur `codex/performance-web`. Repli validé en cas de panne simultanée de l’index et du détail. Recette physique et vérification conjointe avec Atlantic Signature et la PR #35 avant fusion.
 
 ## Point SEO/GEO
 

@@ -15,6 +15,7 @@ else:   # dernière sortie du test hors ligne
 print("sortie du test :", src)
 sys.path.insert(0, str(repo))
 from tools.check_site import check
+from pipeline import config, home_index
 
 base = Path(tempfile.mkdtemp(prefix="houlalah-sim-")) / "base"
 shutil.copytree(repo / "web", base)            # sources du site (index.html, brand…) comme dans le workflow
@@ -34,11 +35,15 @@ for p in base.rglob("*.json"):
         (j.get("meta") or j).pop("_test", None); j.pop("_test", None)
         p.write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
 
+catalogue = json.loads(config.SPOTS_FILE.read_text(encoding="utf-8"))
+home_index.export(base / "data" / "forecast.json", catalogue)
 
 def case(name, mutate, expect_ok, must=None):
     d = base.parent / re.sub(r"\W+", "_", name)
     shutil.rmtree(d, ignore_errors=True); shutil.copytree(base, d)
     if mutate: mutate(d)
+    if expect_ok:
+        home_index.export(d / "data" / "forecast.json", catalogue)
     ok, rep = check(d, max_age_h=None)
     hit = must is None or any(must in e for e in rep["errors"])
     res = "OK" if (ok == expect_ok and hit) else "ÉCHEC DU TEST"
@@ -79,6 +84,9 @@ results = [
     case("une fiche bouée de l'appli absente", lambda d: next((d / "data/app/bouees").glob("*.json")).unlink(), False, "fiche bouée"),
     case("index de l'appli : JSON tronqué", lambda d: (d / "data/app/index.json").write_text('{"v":1,"spo', encoding="utf-8"), False, "JSON invalide"),
     case("forecast.json absent", rm("data/forecast.json"), False, "forecast.json absent"),
+    case("index cartographique absent", rm("data/home-index.json"), False, "home-index.json absent"),
+    case("index cartographique : édition divergente", jset("data/home-index.json", lambda j: j.update(generation="0"*64)), False, "divergence"),
+    case("index cartographique : valeur modifiée", jset("data/home-index.json", lambda j: j["spots"][0]["rows"][0].__setitem__(0, 99)), False, "divergence"),
     case("un spot manquant dans forecast.json", jset("data/forecast.json", lambda j: j["spots"].pop()), False, "catalogue"),
     case("appli d'une autre génération", jset("data/app/index.json", lambda j: j.update(generated="2020-01-01T00:00")), False, "génération"),
     case("sitemap avec adresse locale", sub("sitemap.xml", f"<loc>{S}/</loc>", f"<loc>{S}/</loc><url><loc>http://localhost:8766/x/</loc></url>"), False, "sitemap"),

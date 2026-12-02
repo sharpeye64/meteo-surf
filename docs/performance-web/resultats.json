@@ -1,0 +1,440 @@
+{
+  "browser": "159.0.8154.6",
+  "sizesBytes": {
+    "html": 628195,
+    "forecast": 6942834,
+    "forecastGzip": 687322,
+    "compact": 1023800,
+    "compactGzip": 187718
+  },
+  "profile": {
+    "width": 390,
+    "height": 844,
+    "latencyMs": 150,
+    "downloadBitsPerSecond": 1600000,
+    "uploadBitsPerSecond": 750000,
+    "cpuSlowdown": 4
+  },
+  "runs": [
+    {
+      "variant": "A",
+      "round": 1,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 6708,
+      "resultMs": 6957,
+      "firstMarkerMs": 8570,
+      "fcpMs": 1180,
+      "marksMs": {
+        "start": 1212,
+        "forecast-headers": 1411,
+        "browser-json-start": 1411,
+        "browser-json-end": 5478,
+        "forecast-parsed": 5478,
+        "forecast-analysed": 5834,
+        "search-bound-weather": 6075,
+        "create": 7914,
+        "markers-created": 8401,
+        "load": 22211,
+        "map-load": 22212
+      },
+      "forecast": [
+        {
+          "path": "/A/data/forecast.json",
+          "start": 1232,
+          "response": 1384,
+          "end": 5262,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "round": 1,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 6269,
+      "resultMs": 6476,
+      "firstMarkerMs": 8115,
+      "fcpMs": 556,
+      "marksMs": {
+        "start": 1326,
+        "forecast-headers": 1506,
+        "browser-json-start": 1506,
+        "browser-json-end": 5136,
+        "forecast-parsed": 5136,
+        "forecast-analysed": 5460,
+        "search-bound-weather": 5811,
+        "create": 7485,
+        "markers-created": 7970,
+        "load": 21819,
+        "map-load": 21820
+      },
+      "forecast": [
+        {
+          "path": "/B/data/forecast.json",
+          "start": 1346,
+          "response": 1498,
+          "end": 4971,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "round": 1,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 3145,
+      "resultMs": 3337,
+      "firstMarkerMs": 5100,
+      "fcpMs": 556,
+      "marksMs": {
+        "start": 1351,
+        "index-parsed": 2511,
+        "index-decoded": 2550,
+        "search-bound-weather": 2731,
+        "create": 4368,
+        "markers-created": 4863,
+        "load": 18894,
+        "map-load": 18894
+      },
+      "forecast": [
+        {
+          "path": "/C/data/home-index.json",
+          "start": 1368,
+          "response": 1521,
+          "end": 2481,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "D",
+      "round": 1,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 1524,
+      "resultMs": 1600,
+      "firstMarkerMs": 5121,
+      "fcpMs": 528,
+      "marksMs": {
+        "start": 1398,
+        "search-bound-catalog": 1437,
+        "index-parsed": 2739,
+        "index-decoded": 2773,
+        "search-bound-weather": 2921,
+        "create": 4498,
+        "markers-created": 4939,
+        "load": 18814,
+        "map-load": 18815
+      },
+      "forecast": [
+        {
+          "path": "/D/data/home-index.json",
+          "start": 1514,
+          "response": 1667,
+          "end": 2704,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "round": 2,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 6270,
+      "resultMs": 6475,
+      "firstMarkerMs": 7994,
+      "fcpMs": 552,
+      "marksMs": {
+        "start": 1345,
+        "forecast-headers": 1543,
+        "browser-json-start": 1544,
+        "browser-json-end": 5155,
+        "forecast-parsed": 5155,
+        "forecast-analysed": 5497,
+        "search-bound-weather": 5867,
+        "create": 7474,
+        "markers-created": 7812
+      },
+      "forecast": [
+        {
+          "path": "/B/data/forecast.json",
+          "start": 1363,
+          "response": 1515,
+          "end": 4981,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "round": 2,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 3010,
+      "resultMs": 3113,
+      "firstMarkerMs": 4595,
+      "fcpMs": 552,
+      "marksMs": {
+        "start": 1377,
+        "index-parsed": 2555,
+        "index-decoded": 2587,
+        "search-bound-weather": 2765,
+        "create": 4217,
+        "markers-created": 4517
+      },
+      "forecast": [
+        {
+          "path": "/C/data/home-index.json",
+          "start": 1395,
+          "response": 1547,
+          "end": 2521,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "D",
+      "round": 2,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 1462,
+      "resultMs": 1632,
+      "firstMarkerMs": 4695,
+      "fcpMs": 560,
+      "marksMs": {
+        "start": 1348,
+        "search-bound-catalog": 1388,
+        "index-parsed": 2686,
+        "index-decoded": 2724,
+        "search-bound-weather": 2858,
+        "create": 4336,
+        "markers-created": 4628
+      },
+      "forecast": [
+        {
+          "path": "/D/data/home-index.json",
+          "start": 1451,
+          "response": 1605,
+          "end": 2656,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "A",
+      "round": 2,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 6832,
+      "resultMs": 6989,
+      "firstMarkerMs": 8345,
+      "fcpMs": 1208,
+      "marksMs": {
+        "start": 1234,
+        "forecast-headers": 1427,
+        "browser-json-start": 1427,
+        "browser-json-end": 5491,
+        "forecast-parsed": 5491,
+        "forecast-analysed": 5821,
+        "search-bound-weather": 6176,
+        "create": 8012,
+        "markers-created": 8288
+      },
+      "forecast": [
+        {
+          "path": "/A/data/forecast.json",
+          "start": 1255,
+          "response": 1407,
+          "end": 5246,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "C",
+      "round": 3,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 3038,
+      "resultMs": 3203,
+      "firstMarkerMs": 4823,
+      "fcpMs": 544,
+      "marksMs": {
+        "start": 1374,
+        "index-parsed": 2553,
+        "index-decoded": 2589,
+        "search-bound-weather": 2771,
+        "create": 4239,
+        "markers-created": 4616
+      },
+      "forecast": [
+        {
+          "path": "/C/data/home-index.json",
+          "start": 1394,
+          "response": 1547,
+          "end": 2515,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "D",
+      "round": 3,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 1509,
+      "resultMs": 1626,
+      "firstMarkerMs": 4802,
+      "fcpMs": 556,
+      "marksMs": {
+        "start": 1376,
+        "search-bound-catalog": 1419,
+        "index-parsed": 2702,
+        "index-decoded": 2740,
+        "search-bound-weather": 2882,
+        "create": 4301,
+        "markers-created": 4627
+      },
+      "forecast": [
+        {
+          "path": "/D/data/home-index.json",
+          "start": 1498,
+          "response": 1651,
+          "end": 2664,
+          "wire": 188018,
+          "body": 187718,
+          "decoded": 1023800,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "A",
+      "round": 3,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 6195,
+      "resultMs": 6345,
+      "firstMarkerMs": 7742,
+      "fcpMs": 1272,
+      "marksMs": {
+        "start": 1289,
+        "forecast-headers": 1489,
+        "browser-json-start": 1489,
+        "browser-json-end": 5492,
+        "forecast-parsed": 5492,
+        "forecast-analysed": 5690,
+        "search-bound-weather": 5910,
+        "create": 7391,
+        "markers-created": 7682
+      },
+      "forecast": [
+        {
+          "path": "/A/data/forecast.json",
+          "start": 1309,
+          "response": 1462,
+          "end": 5337,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    },
+    {
+      "variant": "B",
+      "round": 3,
+      "edition": "2026-12-02T12:05+01:00",
+      "searchMs": 5961,
+      "resultMs": 6118,
+      "firstMarkerMs": 7521,
+      "fcpMs": 556,
+      "marksMs": {
+        "start": 1340,
+        "forecast-headers": 1536,
+        "browser-json-start": 1536,
+        "browser-json-end": 5196,
+        "forecast-parsed": 5197,
+        "forecast-analysed": 5420,
+        "search-bound-weather": 5678,
+        "create": 7179,
+        "markers-created": 7449
+      },
+      "forecast": [
+        {
+          "path": "/B/data/forecast.json",
+          "start": 1359,
+          "response": 1511,
+          "end": 5015,
+          "wire": 687622,
+          "body": 687322,
+          "decoded": 6942834,
+          "delivery": null
+        }
+      ]
+    }
+  ],
+  "publicRun": {
+    "edition": "2026-12-02T12:05+01:00",
+    "searchMs": 7372,
+    "resultMs": 7552,
+    "firstMarkerMs": 9109,
+    "fcpMs": 1300,
+    "marksMs": {
+      "browser-json-start": 1517,
+      "browser-json-end": 6022,
+      "create": 8539
+    },
+    "forecast": [
+      {
+        "path": "/data/forecast.json",
+        "start": 1340,
+        "response": 1496,
+        "end": 5779,
+        "wire": 775454,
+        "body": 775154,
+        "decoded": 6942834,
+        "delivery": null
+      }
+    ],
+    "document": {
+      "path": "https://houlalah.fr/",
+      "start": 0,
+      "response": 205,
+      "end": 1254,
+      "wire": 162640,
+      "body": 162340,
+      "decoded": 628195,
+      "delivery": null
+    }
+  },
+  "earlySelection": {
+    "path": "/D/spots/les-cavaliers/",
+    "errors": []
+  },
+  "checks": {
+    "identicalAngletResultsAfterHydration": true,
+    "hourlySpotSeriesCompared": 214,
+    "buoyObservationParity": true
+  }
+}

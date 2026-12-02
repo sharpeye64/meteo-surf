@@ -5,6 +5,11 @@
 ## 2 décembre 2026 — Atlantic Signature (branche de recette, non publiée)
 
 - Nouvelle identité validée, appliquée au site sur `atlantic-signature` (`?sig=0` pour comparer). Elle couvre les polices, la carte claire et le mode sombre « Ligne de fond », les étiquettes de prévision et les bouées cerclées d'or, la phrase en clair, la marée dans le résumé, le profil du jour et un kit Instagram. [Bilan](atlantic-signature-bilan.md).
+## 2 décembre 2026 — Diagnostic de performance web
+
+- [Analyse du chargement mobile](audit-performance-web.md) et comparaison locale de quatre variantes. Le prototype sert de banc de mesure pour la revue.
+- [Intégration en revue](performance-web/integration.md) de la recherche sur catalogue, de l’index cartographique et d’un cache validé par édition.
+- [Stabilisation du repli météo](performance-web/integration.md#stabilisation-après-la-dernière-revue) quand les deux fichiers échouent, avec protection des dernières copies valides entre onglets.
 
 ## 1er décembre 2026 — SEO/GEO des régions et destinations
 
