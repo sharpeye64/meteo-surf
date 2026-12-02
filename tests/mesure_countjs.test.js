@@ -14,7 +14,8 @@ const SNIPPET = html.match(/<script>\/\* mesure d'audience[^\n]*\n([\s\S]*?)<\/s
 let fails = 0;
 const eq = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fails++; console.log(`[${ok ? 'OK' : 'ÉCHEC'}] ${name} : ${JSON.stringify(got)}${ok ? '' : ' (attendu ' + JSON.stringify(want) + ')'}`); };
 
-eq('copie de count.js inchangée', crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'fixtures', 'goatcounter-count.js'))).digest('hex'), SHA);
+// empreinte calculée sur les fins de ligne Unix : Git peut convertir le fichier en CRLF sous Windows
+eq('copie de count.js inchangée', crypto.createHash('sha256').update(COUNT_JS.replace(/\r\n/g, '\n')).digest('hex'), SHA);
 
 /** Page simulée : bloc de mesure, puis (si le bloc le demande) le vrai count.js, puis son « onload ». */
 function page({ url, referrer = '', title = 'Titre', canonical = null, spots = null, prevision = false, skip = false }) {
