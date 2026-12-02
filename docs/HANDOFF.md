@@ -2,6 +2,10 @@
 
 _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / appli), par Claude Code._
 
+## Point performance web
+
+- [Diagnostic mobile et prototype isolé](audit-performance-web.md) sur `codex/performance-web`. La proposition réutilise l’index de la PR #21 et mesure une recherche disponible dès le catalogue. En attente de validation avant intégration.
+
 ## Point SEO/GEO
 
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.
