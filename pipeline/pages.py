@@ -65,17 +65,36 @@ LEGAL = {
 PRIVACY = {
     "slug": "confidentialite",
     "title": f"Politique de confidentialité | {BRAND}",
-    "desc": f"Données personnelles sur {BRAND} : aucun compte, aucun cookie, des statistiques de visite anonymes. Ce qui reste sur ton appareil, et les services tiers.",
+    "desc": f"Données personnelles sur {BRAND} : aucun compte, aucun cookie, des statistiques de visite sans identifiant, et comment ne plus être compté.",
     "h1": "Politique de confidentialité",
     "body": f"""
-<p class="lead">Houlalah ne te demande aucune donnée personnelle : pas de compte, pas de formulaire, pas de cookie, pas de publicité, pas de suivi individuel. Seules des statistiques de visite anonymes sont comptées, sans cookie (voir plus bas).</p>
+<p class="lead">Houlalah ne te demande aucune donnée personnelle : pas de compte, pas de formulaire, pas de cookie, pas de publicité, pas de suivi individuel. Seules des statistiques de visite sont comptées, sans cookie et sans identifiant (voir plus bas), et tu peux t'y opposer.</p>
+
+<h2>Statistiques de visite</h2>
+<p>Pour savoir quelles pages et quelles fonctions servent vraiment, Houlalah utilise <b>GoatCounter</b>, un service de mesure d'audience sans cookie, exploité depuis l'Irlande, dont les données sont hébergées dans l'Union européenne (Allemagne et Finlande).</p>
+<ul>
+<li><b>Ce qui est compté</b> : la page vue (adresse sans ses paramètres, sauf le spot affiché et une éventuelle source de campagne), le site d'où tu viens, le type de navigateur, de système et la largeur d'écran, le pays déduit de l'adresse IP. GoatCounter indique ne conserver ni l'adresse IP, ni l'identifiant complet du navigateur, ni aucun identifiant.</li>
+<li><b>Les fonctions utilisées</b>, au plus une fois par page ouverte : prévision affichée, carte ouverte et donnée choisie, recherche aboutie ou sans résultat, favori ajouté ou retiré, bouée choisie, comparateurs ouverts, arrivée depuis un guide, erreurs de chargement. Jamais le texte que tu tapes, ta position ni ce que tu regardes sur la carte.</li>
+<li><b>Visites</b> : pour ne pas compter deux fois la même visite, GoatCounter garde en mémoire, 8 heures au plus, une empreinte temporaire de la connexion. Il ne te reconnaît pas d'un jour à l'autre.</li>
+<li><b>Finalité</b> : uniquement des statistiques globales pour améliorer le site. Elles ne sont ni vendues, ni croisées avec d'autres données, ni utilisées pour de la publicité.</li>
+</ul>
+
+<h2>Ne plus être compté</h2>
+<p id="hlOptState">Sans JavaScript, rien n'est compté.</p>
+<p><button type="button" id="hlOpt" class="cta" hidden>Ne plus être compté</button></p>
+<p class="muted">Ce choix est gardé dans ton navigateur (clé <code>skipgc</code>), sur cet appareil seulement. Si tu vides les données du site, il faudra le refaire. Un bloqueur de contenu a le même effet.</p>
+<script>(function(){{var b=document.getElementById("hlOpt"),t=document.getElementById("hlOptState");
+function on(){{try{{return localStorage.getItem("skipgc")==="t"}}catch(e){{return null}}}}
+function show(){{var s=on();if(s===null){{t.textContent="Ton navigateur bloque le stockage local : le choix ne peut pas être enregistré.";b.hidden=true;return}}
+t.textContent=s?"Tes visites ne sont plus comptées sur cet appareil.":"Tes visites sont comptées de façon anonyme.";b.textContent=s?"Être compté à nouveau":"Ne plus être compté";b.hidden=false}}
+b.onclick=function(){{try{{on()?localStorage.removeItem("skipgc"):localStorage.setItem("skipgc","t")}}catch(e){{}}show()}};show()}})();</script>
 
 <h2>Ce qui est enregistré sur ton appareil</h2>
-<p>Le site mémorise dans le stockage local de ton navigateur tes préférences : spots favoris, choix « Large / Côte » du radar, et le fait d'avoir déjà vu l'écran d'accueil. Ces informations restent sur ton appareil et ne sont envoyées nulle part. Tu peux les effacer en vidant les données du site dans ton navigateur.</p>
+<p>Le site mémorise dans le stockage local de ton navigateur tes préférences : spots favoris, bouée choisie pour chaque spot, donnée et bouées affichées sur la carte, thème clair ou sombre, affichage de la prévision, et le fait d'avoir déjà vu l'écran d'accueil. Ces informations restent sur ton appareil et ne sont envoyées nulle part ; aucune n'est lue pour les statistiques. Tu peux les effacer en vidant les données du site dans ton navigateur.</p>
 
 <h2>Services tiers</h2>
 <ul>
-<li><b>Statistiques de visite (GoatCounter)</b> : service sans cookie qui compte les pages vues (page, pays, type d'appareil, site d'origine) sans te suivre d'une visite à l'autre et sans enregistrer ton adresse IP.</li>
+<li><b>Statistiques de visite (GoatCounter)</b> : voir plus haut. Politique du service : <a href="https://www.goatcounter.com/help/privacy">goatcounter.com/help/privacy</a>.</li>
 <li><b>Hébergement (GitHub Pages)</b> : comme tout serveur web, il enregistre l'adresse IP des visiteurs dans ses journaux techniques.</li>
 <li><b>Polices de caractères (Google Fonts)</b> : le navigateur les télécharge auprès de Google, qui voit l'adresse IP de ta connexion.</li>
 <li><b>Bibliothèques de cartes (jsDelivr)</b> : la carte des spots et la carte de l'accueil chargent un script depuis ce réseau de diffusion.</li>
@@ -85,7 +104,7 @@ PRIVACY = {
 <p>Ces services ont leurs propres politiques de confidentialité. Houlalah n'a pas accès aux données qu'ils collectent.</p>
 
 <h2>Tes droits</h2>
-<p>Houlalah ne conserve aucune donnée personnelle te concernant : les statistiques de visite sont anonymes. Pour toute question ou demande liée aux données personnelles : <a href="mailto:{CONTACT}">{CONTACT}</a>.</p>
+<p>Houlalah ne conserve aucune donnée te permettant de t'identifier : les statistiques sont globales. Pour toute question ou demande liée aux données personnelles : <a href="mailto:{CONTACT}">{CONTACT}</a>.</p>
 """,
 }
 

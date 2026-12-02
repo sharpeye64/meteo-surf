@@ -114,7 +114,7 @@ Voir [MOBILE_APP.md](MOBILE_APP.md). Elle lit `https://houlalah.fr/data/app/` (`
 | Open-Meteo | 0 € | **usage non commercial uniquement** ; un usage commercial demande un abonnement |
 | API Météo-France, Copernicus, CANDHIS, Shom | 0 € | comptes gratuits ou accès public |
 | Fond de carte OpenFreeMap, jsDelivr | 0 € | |
-| Mesure d'audience GoatCounter | 0 € | gratuit en usage non commercial |
+| Mesure d'audience GoatCounter | 0 € | gratuit pour un usage public raisonnable (voir `product-analytics.md`, § 4 bis) |
 | cron-job.org | 0 € | |
 | Apple Developer (application iPhone) | 99 $/an | **prévu, pas encore pris** |
 | Google Play (application Android) | 25 $ une fois | prévu |
