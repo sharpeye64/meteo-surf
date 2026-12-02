@@ -4,6 +4,8 @@ _Dernière mise à jour : 27/11/2026 pour l'issue #4 (règles communes site / ap
 
 ## Point SEO/GEO
 
+- **Mesure de qualité en revue** — [Audit des archives aux points des bouées](forecast-accuracy-audit.md) sur `codex/forecast-accuracy-audit`. Scripts hors ligne et coupe vérifiable. Les conclusions comparatives demandent davantage d’épisodes indépendants.
+
 - **Chantier régions et villes** — [Audit et plan de suivi](audit-seo-regions-villes.md) sur `codex/seo-regions-villes`. Douze comparatifs régionaux, avec accès par secteur et relevés séparés.
 - **PR #33** — [Destinations pilotes Anglet, Biarritz et Hossegor](seo-destinations-pilotes.md), sans extension à d’autres communes.
 - **PR #32 fusionnée** — [Gabarit commun](strategie-seo-spots.md) sur les 214 fiches et repères sourcés sur dix spots. [Suivi Search Console à J+7, J+14 et J+28](suivi-seo-spots-j7-j14-j28.md).
