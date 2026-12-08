@@ -3147,6 +3147,8 @@ html[data-da="a"] .pv-band[data-sky="night"]{background:radial-gradient(1000px 4
 .ho-m:hover{transform:scale(1.12)}
 .ho-m.sel{transform:scale(1.2);box-shadow:0 0 0 2.5px #0B1B26,0 0 0 5px rgba(255,253,248,.95),0 10px 20px -6px rgba(11,27,38,.5)}
 .ho-m.fav:after{content:"";position:absolute;top:-3px;right:-2px;width:8px;height:8px;border-radius:50%;background:#D9A441;box-shadow:0 0 0 1.5px #FFFDF8}
+.ho-n{position:absolute;top:-7px;left:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--n,#0B1B26);color:#FFFDF8;font:800 10px/16px Manrope,system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 1.5px #FFFDF8}
+.ho-n:empty{display:none}
 .ho-m.ho-st:before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--c);box-shadow:0 0 0 2px #FFFDF8;transform:translate(3px,-3px);opacity:.5}
 .ho-m .ho-wa{width:10px;height:10px;margin:0 1px 0 -2px}
 .ho-zlo .ho-m.ho-st:before{display:none}
@@ -5865,7 +5867,7 @@ function homeInitMap(){
     map.addLayer({id:'ho-ref',type:'line',source:'ho-ref',paint:{'line-color':'#C99A3A','line-width':2,'line-dasharray':[1.2,2.2],'line-opacity':.9},layout:{'line-cap':'round'}});
     homeRef(); });
   HOME.mk={}; HOME.bm={}; HOME.cl=[];
-  HOME.data.forEach((s,k)=>{ const w=document.createElement('div'); w.className='ho-mw'; w.style.setProperty('--dl',(k*3)+'ms'); w.innerHTML=`<button type="button" class="ho-m" aria-label="${s.n}"><span></span></button>`;
+  HOME.data.forEach((s,k)=>{ const w=document.createElement('div'); w.className='ho-mw'; w.style.setProperty('--dl',(k*3)+'ms'); w.innerHTML=`<button type="button" class="ho-m" aria-label="${s.n}"><span></span><i class="ho-n" aria-hidden="true"></i></button>`;
     const b=w.firstChild; b.onclick=e=>{ e.stopPropagation(); homeSpot(s,!hoMob()); }; homeHover(b,()=>homeSpotTip(s));
     HOME.mk[s.i]=new maplibregl.Marker({element:w}).setLngLat([s.lon,s.lat]).addTo(map); });
   HOME.bu.forEach(bu=>{ const w=document.createElement('div'); w.className='ho-bw';
@@ -5915,12 +5917,19 @@ function homeCluster(){
     el.hidden=false; const bu=HOME.bu.find(x=>x.id===id), p=map.project([bu.lon,bu.lat]), sel=HOME.selB&&HOME.selB.id===id;
     const hit=!sel&&groups.some(g=>Math.abs(g.p.x-p.x)<(lo?34:46)&&Math.abs(g.p.y-p.y)<(mob?32:24)); el.classList.toggle('is-under',hit); });   /* bouées toujours visibles ; sur un spot, compactes et dessous */
   groups.forEach(g=>{ HOME.mk[g.s.i].getElement().firstChild.classList.toggle('ho-st',g.m.length>1); g.el=HOME.mk[g.s.i].getElement(); });
-  groups.filter(g=>g.m.length>1).forEach(g=>{ const b=g.el.firstChild;
-    b.dataset.n=g.m.length; b.onmouseenter=null;
-    b.title=`${g.m.length} spots ici, dont ${g.s.n} (la plus haute valeur) : zoomer pour les voir`;
-    b.onclick=e=>{ e.stopPropagation(); const bb=g.m.reduce((a,s)=>[Math.min(a[0],s.lon),Math.min(a[1],s.lat),Math.max(a[2],s.lon),Math.max(a[3],s.lat)],[999,99,-999,-99]);
-      map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:homePad(70),maxZoom:Math.max(z+1.8,10),duration:700}); }; });
-  groups.filter(g=>g.m.length===1).forEach(g=>{ const b=g.el.firstChild, s=g.s; b.title=''; b.onclick=e=>{ e.stopPropagation(); homeSpot(s,!hoMob()); }; });
+  groups.forEach(g=>{ const b=g.el.firstChild, s=g.s, n=g.m.length;
+    b.querySelector('.ho-n').textContent=n>1?n:'';
+    b.title=n>1?`${n} spots ici : voir la liste`:''; b.setAttribute('aria-label',n>1?`${n} spots ici, dont ${s.n} : voir la liste`:s.n);
+    b.onclick=e=>{ e.stopPropagation(); homeTipHide(); if(n>1) homeGroup(g.m); else homeSpot(s,!hoMob()); }; });
+}
+/* un regroupement : la liste de ses spots (nom et prévision), chacun à un clic de son encadré */
+function homeGroup(L){ homeClearQ(); HOME.view='group'; HOME.grp=[...L].sort((a,b)=>b.lat-a.lat); HOME.sel=null; HOME.selB=null; HOME.ref=null; homeRef(); homePanel(); homeMarks(); }
+function homeGroupPanel(){
+  const L=HOME.grp, v=HOME.v, mob=hoMob(), t=`${L.length} spots ici`;
+  const html=`${mob?`<p class="ho-sk">${t}</p>`:''}<div class="ho-rl">${L.map(s=>{ const h=homeHour(s), x=homeVal(h,v);
+    return `<button type="button" class="ho-it" data-i="${s.i}"><span class="ho-pill" style="${x==null?'':pvCellCss(x,v)}">${x==null?'—':homeTxt(x,v)}</span><span class="ho-rn"><b>${s.n}</b><small>${h?`${h.H!=null?hmF(h.H)+' m':'—'}${h.T?` · ${Math.round(h.T)} s`:''}${h.v!=null?` · ${Math.round(h.v)} km/h`:''}`:s.r}</small></span>${HO_I.next}</button>`; }).join('')}</div>`;
+  if(mob){ homeSheet(html,'ho-sh-l'); document.getElementById('hoBody').hidden=true; } else { homeHead({n:t,r:L[0].r}); const B=document.getElementById('hoBody'); B.hidden=false; B.innerHTML=html; }
+  document.querySelectorAll(mob?'#hoSheet [data-i]':'#hoBody [data-i]').forEach(b=>b.onclick=()=>homeSpot(HOME.data.find(s=>s.i===+b.dataset.i),!mob));
 }
 function homePad(extra){
   if(hoMob()) return {top:150,bottom:190,left:36,right:36};
@@ -6054,10 +6063,11 @@ function homeFavList(T){
 }
 function homePanel(){
   const B=document.getElementById('hoBody'), mob=hoMob(); if(!B) return; const v=HOME.view, el=document.getElementById('home');
-  el.dataset.view=v; if(!['spot','buoy','search'].includes(v)) homeHead(null);
+  el.dataset.view=v; if(!['spot','buoy','search','group'].includes(v)) homeHead(null);
   if(v==='search'){ homeSearch(); return; }
   if(v==='spot'&&HOME.sel!=null){ homeSpotPanel(HOME.data.find(x=>x.i===HOME.sel)); return; }
   if(v==='buoy'&&HOME.selB){ homeBuoyPanel(HOME.selB); return; }
+  if(v==='group'&&HOME.grp){ homeGroupPanel(); return; }
   if(mob){ B.innerHTML=''; B.hidden=true;
     if(v==='favs'){ homeSheet(`<p class="ho-sk">${HO_I.star}Mes spots</p><div id="hoFavL"></div>`); homeFavList(document.getElementById('hoSheet')); }
     else if(v==='buoys'){ homeSheet(`<p class="ho-sk">${pvI('buoy')}Mesures en mer <span>${(n=>n?n+' en direct':HOME.bu.filter(b=>['live','recent'].includes(hoFc(b))).length+' récentes')(HOME.bu.filter(b=>hoFc(b)==='live').length)} sur ${HOME.bu.length}</span></p><div class="ho-bl">${HOME.bu.map(homeBuRow).join('')}</div><a class="ho-more" href="bouees/">Pages des bouées ${HO_I.next}</a>`,'ho-sh-l');
