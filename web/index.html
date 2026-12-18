@@ -2982,6 +2982,9 @@ html[data-da="a"] .pv-band[data-sky="night"]{background:radial-gradient(1000px 4
 #home.ho [hidden]{display:none!important}
 #home.ho .ho-map{position:absolute;inset:0}
 .ho-map.off{background:radial-gradient(ellipse at 70% 50%,#D9E4E8,#ECE5D5)}
+.ho-maperr{position:absolute;left:50%;top:50%;transform:translate(-20%,-50%);max-width:340px;margin:0;padding:16px 18px;border-radius:14px;background:var(--card,#FFFDF8);box-shadow:0 10px 24px -14px rgba(11,27,38,.4);font:500 14px/1.45 Manrope,system-ui,sans-serif;color:#33444D}
+.ho-maperr button{display:block;margin-top:10px;padding:7px 14px;border:0;border-radius:999px;background:#0B1B26;color:#fff;font:600 13px Manrope,system-ui,sans-serif;cursor:pointer}
+@media (max-width:640px){.ho-maperr{left:16px;right:16px;transform:translateY(-50%);max-width:none}}
 /* ---------- panneau flottant compact (grand écran) ---------- */
 .ho-panel{position:absolute;z-index:6;left:24px;top:50%;transform:translateY(-50%);width:340px;max-height:calc(100% - 48px);display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px rgba(11,27,38,.05),0 30px 60px -34px rgba(11,27,38,.5)}
 .ho-hd{position:relative;flex:none;padding:18px 20px 26px;color:var(--cr);background:radial-gradient(420px 220px at 100% -20%,rgba(48,118,160,.5),transparent 65%),var(--n)}
@@ -5713,11 +5716,17 @@ const hmF=h=>h.toFixed(1).replace('.',',');
 const hmDirs=['N','NE','E','SE','S','SO','O','NO'], hmDn=d=>hmDirs[Math.round(d/45)%8];
 function homeLoadLib(){
   if(HOME.lib) return HOME.lib;
+  /* jsDelivr d'abord, unpkg si jsDelivr ne répond pas ; en cas d'échec, la prochaine ouverture réessaie */
+  const CDN=['https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/','https://unpkg.com/maplibre-gl@4.7.1/dist/'];
   HOME.lib=new Promise((ok,ko)=>{
     if(window.maplibregl) return ok();
-    const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(l);
-    const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js'; sc.onload=ok; sc.onerror=()=>ko(new Error('maplibre')); document.head.appendChild(sc);
-  });
+    const load=k=>{
+      const l=document.createElement('link'); l.rel='stylesheet'; l.href=CDN[k]+'maplibre-gl.css'; document.head.appendChild(l);
+      const sc=document.createElement('script'); sc.src=CDN[k]+'maplibre-gl.js'; sc.onload=ok;
+      sc.onerror=()=>{ sc.remove(); l.remove(); if(k+1<CDN.length) load(k+1); else ko(new Error('maplibre')); }; document.head.appendChild(sc);
+    };
+    load(0);
+  }).catch(e=>{ HOME.lib=null; throw e; });
   return HOME.lib;
 }
 /* Crédits de la carte (OpenFreeMap, OpenStreetMap) repliés derrière le bouton ⓘ dès l'ouverture : MapLibre les déplie
@@ -5821,7 +5830,7 @@ async function homeOpen(fromSpot){
     document.getElementById('hmClose').onclick=()=>{ homeClose(); };
     homeBindUi(); HOME.ready=true; homeTimeBar(); homeLegend(); homeZones(); homePanel();
     const ind=()=>{ homeInd(document.getElementById('hoVar')); homeInd(document.querySelector('#hoTime .ho-tds')); }; requestAnimationFrame(ind); try{ document.fonts.ready.then(ind); }catch(e){}
-    try{ await homeLoadLib(); homeInitMap(); }catch(e){ const m=document.getElementById('hmMap'); if(m) m.classList.add('off'); }
+    homeMapStart();
   } else { homeSheet(null); homeZones(); homePanel(); if(HOME.map){ HOME.map.resize(); homeFit(); } }
   homeTopBtn();
 }
@@ -5854,6 +5863,17 @@ function homeMapTheme(map){
       else if(id==='label_town'){ set(id,'text-color','#5A6870'); set(id,'text-halo-color','#ECE5D5'); try{ map.setLayerZoomRange(id,8.5,24); }catch(e){} }
       else { set(id,'text-color','#33444D'); set(id,'text-halo-color','#ECE5D5'); set(id,'text-halo-width',1.4); }
     } });
+}
+/* Carte : si MapLibre ne se charge pas ou si WebGL est indisponible, on le dit et on propose de réessayer (avant : fond vide sans explication). */
+async function homeMapStart(){
+  const m=document.getElementById('hmMap'); if(!m) return;
+  m.classList.remove('off'); m.querySelector('.ho-maperr')?.remove();
+  try{ await homeLoadLib(); homeInitMap(); }
+  catch(e){ console.error('Carte de l’accueil :',e); try{ HOME.map?.remove(); }catch(_){} HOME.map=null; m.classList.add('off');
+    const p=document.createElement('p'); p.className='ho-maperr'; p.setAttribute('role','alert');
+    p.innerHTML=(window.maplibregl?'La carte n’a pas pu démarrer : l’accélération graphique (WebGL) semble désactivée dans ce navigateur.':'La carte n’a pas pu se charger (connexion ou bloqueur de contenu).')+' Les spots et les bouées restent dans le panneau. <button type="button">Réessayer</button>';
+    p.querySelector('button').onclick=()=>{ m.querySelectorAll(':scope>:not(.ho-maperr)').forEach(n=>n.remove()); m.className=m.className.replace(/\bmaplibregl-\S+/g,'').trim(); homeMapStart(); };
+    m.appendChild(p); }
 }
 function homeInitMap(){
   const map=HOME.map=new maplibregl.Map({container:'hmMap',style:'https://tiles.openfreemap.org/styles/positron',center:[-2,45],zoom:5.6,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false});
